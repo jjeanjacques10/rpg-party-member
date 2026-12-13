@@ -79,6 +79,10 @@ class StoryText(BaseModel):
     text: str = Field(max_length=6000)
 
 
+class ToldStory(BaseModel):
+    text: str = Field(min_length=10, max_length=20000)
+
+
 class Consent(BaseModel):
     consent: bool = False
 
@@ -287,6 +291,25 @@ def create_app(env: EnvSettings | None = None, manager: SessionManager | None = 
     async def presence(monster_id: int, body: Presence):
         manager.set_presence(monster_id, body.present)
         return {"ok": True}
+
+    @app.post("/api/story/dictate/start")
+    async def dictate_start(body: Consent):
+        try:
+            await manager.start_dictation(body.consent)
+        except (PermissionError, ValueError, BusyError):
+            raise
+        except Exception as error:
+            log.exception("Falha ao abrir o microfone")
+            raise HTTPException(500, f"Não foi possível ligar o microfone: {error}") from error
+        return {"ok": True}
+
+    @app.post("/api/story/dictate/stop")
+    async def dictate_stop():
+        return {"text": await manager.stop_dictation()}
+
+    @app.post("/api/story/organize")
+    async def organize(body: ToldStory):
+        return await manager.organize_story(body.text)
 
     @app.get("/api/story")
     async def story():

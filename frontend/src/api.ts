@@ -30,7 +30,7 @@ export type GameSession = {
 };
 
 export type State = {
-  status: { mic: string; stt: string; llm: string; tts: string; scene: string; voice: string; error: string };
+  status: { mic: string; stt: string; llm: string; tts: string; scene: string; voice: string; story: string; error: string };
   session: GameSession | null;
   character: string;
   perceiving: boolean;

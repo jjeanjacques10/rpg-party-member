@@ -211,10 +211,16 @@ Cada personagem tem uma cor própria, usada no painel e no nome dele na transcri
 
 ## Entrar numa aventura em andamento
 
-Na aba **Campanha**, preencha **História até agora** (até 6000 caracteres): o que já aconteceu, quem
-é quem, o objetivo e como o personagem chegou. O texto vai junto em toda fala, vale para todas as
-sessões daquele personagem e deve conter só o que ele pode saber. Para a cena do momento, use
-**Narrar cena**.
+Na aba **Campanha**, em **História até agora**:
+
+1. Conte a aventura do seu jeito: clique em **Ditar** (até 5 minutos, transcrito neste computador) ou
+   escreva. Diga o que só os jogadores sabem ("o Thorin não sabe que…").
+2. **Organizar com IA** escreve a história e separa os acontecimentos e memórias, marcando quem sabe
+   cada coisa. Usa o mesmo modelo da leitura de fichas (por padrão, o das falas).
+3. Revise, desmarque o que não quiser e salve. Nada é gravado antes disso.
+
+A história salva (até 6000 caracteres) vai junto em toda fala e vale para todas as sessões daquele
+personagem. Para a cena do momento, use **Narrar cena**.
 
 ## Transcrição ao vivo
 

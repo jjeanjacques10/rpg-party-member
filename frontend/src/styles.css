@@ -522,3 +522,8 @@ article.beast, article.beast.confirmed { border-color: var(--who); }
 .chip-actions { display: flex; gap: 2px; margin-left: 4px; }
 .chip-actions button { padding: 0 8px; min-height: 26px; font-size: .82rem; border-color: transparent; background: none; color: var(--soft); }
 .party.gone li { opacity: .65; border-style: dashed; }
+
+/* Contar a aventura e revisar o que a IA propos */
+.proposal { border: 2px dashed var(--gold); border-radius: 10px; padding: 12px; margin: 12px 0; }
+.proposal article { display: flex; flex-direction: column; gap: 6px; }
+.proposal article.skip { opacity: .5; }

@@ -48,7 +48,7 @@ export function App() {
 
   const inSession = !!state?.session;
   const listening = state?.status.mic === "listening";
-  const recording = state?.status.scene === "recording" || state?.status.voice === "recording";
+  const recording = state?.status.scene === "recording" || state?.status.voice === "recording" || state?.status.story === "recording";
 
   // O menu da sessao fecha ao clicar fora.
   const menu = useRef<HTMLDetailsElement>(null);
@@ -63,8 +63,27 @@ export function App() {
   const consented = useRef(false);
   const scene = state?.status.scene ?? "off";
 
+  const dictating = state?.status.story ?? "off";
+
+  // Ditar a aventura usa o mesmo aviso de microfone da narracao.
+  const dictate = useCallback(() => {
+    if (dictating === "transcribing") return;
+    if (dictating === "recording") {
+      void run(() => api("/story/dictate/stop", "POST"));
+      return;
+    }
+    if (!listening && !consented.current) {
+      consented.current = window.confirm(
+        "Ditar a aventura?\n\nO microfone fica ligado só até você parar. Confirme que quem " +
+          "está perto sabe. O áudio é transcrito neste computador e não é guardado.",
+      );
+      if (!consented.current) return;
+    }
+    void run(() => api("/story/dictate/start", "POST", { consent: true }));
+  }, [dictating, listening, run]);
+
   const narrate = useCallback(() => {
-    if (!inSession || scene === "transcribing") return;
+    if (!inSession || scene === "transcribing" || dictating !== "off") return; // nao perde o ditado
     if (scene === "recording") {
       void run(() => api("/scene/stop", "POST"));
       return;
@@ -78,7 +97,7 @@ export function App() {
       if (!consented.current) return;
     }
     void run(() => api("/scene/start", "POST", { consent: true }));
-  }, [inSession, scene, listening, run]);
+  }, [inSession, scene, dictating, listening, run]);
 
   // Atalhos: C chama o personagem, N narra a cena, Esc cancela.
   useEffect(() => {
@@ -216,7 +235,9 @@ export function App() {
       <div hidden={tab !== "Personagem"}>
         <Character run={run} name={state?.character ?? ""} provider={state?.llm.provider ?? ""} />
       </div>
-      {tab === "Campanha" && <Campaign key={state?.session?.id ?? 0} session={state?.session ?? null} run={run} />}
+      {tab === "Campanha" && (
+        <Campaign key={state?.session?.id ?? 0} session={state?.session ?? null} run={run} live={live} dictate={dictate} />
+      )}
       {tab === "Configuração" && <Settings run={run} />}
       {tab === "Consumo" && <Usage version={live.version} />}
       <footer className="colophon">

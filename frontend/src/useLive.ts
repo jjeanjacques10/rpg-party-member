@@ -14,7 +14,8 @@ export function useLive() {
   const [rolls, setRolls] = useState<{ id: number; rolls: Roll[] } | null>(null);
   const [version, setVersion] = useState(0); // muda a cada resposta, para recarregar listas
   const [heard, setHeard] = useState(""); // fala que acabou de chamar o personagem
-  const [draft, setDraft] = useState({ speech: "", scene: "" }); // rascunho do que esta sendo dito
+  const [draft, setDraft] = useState({ speech: "", scene: "", story: "" }); // rascunho do que esta sendo dito
+  const [told, setTold] = useState(""); // relato da aventura (ditado ou digitado), ainda nao organizado
 
   const sessionId = state?.session?.id ?? null;
 
@@ -40,6 +41,7 @@ export function useLive() {
         if (event.type === "state") setState(event.data);
         if (event.type === "utterance") setUtterances((list) => [...list.slice(-199), event.data]);
         if (event.type === "partial") setDraft((d) => ({ ...d, [event.data.kind]: event.data.text }));
+        if (event.type === "dictation") setTold((t) => (t ? `${t} ${event.data.text}` : event.data.text));
         if (event.type === "activation") setHeard(event.data.text);
         if (event.type === "dice") setRolls({ id: Date.now(), rolls: event.data });
         if (event.type === "monsters") setMonsters(event.data);
@@ -54,7 +56,7 @@ export function useLive() {
       };
       socket.onclose = () => {
         setConnected(false);
-        setDraft({ speech: "", scene: "" });
+        setDraft({ speech: "", scene: "", story: "" });
         if (!closed) timer = window.setTimeout(connect, 1500);
       };
     };
@@ -76,5 +78,5 @@ export function useLive() {
     return () => window.clearTimeout(timer);
   }, [heard]);
 
-  return { state, utterances, connected, version, heard, draft, rolls, monsters, play, reload };
+  return { state, utterances, connected, version, heard, draft, told, setTold, rolls, monsters, play, reload };
 }

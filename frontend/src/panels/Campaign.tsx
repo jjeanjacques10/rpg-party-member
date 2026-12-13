@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type GameSession, type Memory } from "../api";
 import type { Run } from "../App";
+import type { useLive } from "../useLive";
+import { StorySoFar } from "./Story";
 
 const SCOPES = { session: "sessão", long: "longo prazo", personal: "pessoal" } as const;
-const KNOWLEDGE = {
+export const KNOWLEDGE = {
   character: "o personagem sabe",
   player: "só o jogador sabe",
   unknown: "o personagem desconhece",
 } as const;
-const CATEGORIES: Record<string, string> = {
+export const CATEGORIES: Record<string, string> = {
   event: "acontecimento", npc: "NPC", quest: "missão", clue: "pista", relationship: "relacionamento",
   location: "local", secret: "segredo", decision: "decisão", promise: "promessa", opinion: "opinião",
   conflict: "conflito", evolution: "evolução",
@@ -22,52 +24,14 @@ const FIELDS = [
   ["summary", "Resumo"],
 ] as const;
 
-/** O que aconteceu antes: vai junto em toda fala do personagem. */
-function StorySoFar({ run }: { run: Run }) {
-  const [saved, setSaved] = useState<string | null>(null);
-  const [text, setText] = useState("");
+type Props = {
+  session: GameSession | null;
+  run: Run;
+  live: ReturnType<typeof useLive>;
+  dictate: () => void;
+};
 
-  useEffect(() => {
-    void api<{ text: string }>("/story").then((story) => {
-      setSaved(story.text);
-      setText(story.text);
-    });
-  }, []);
-
-  return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void run(async () => {
-          await api("/story", "PUT", { text });
-          setSaved(text);
-        });
-      }}
-    >
-      <h2>História até agora</h2>
-      <textarea
-        aria-label="História até agora"
-        rows={8}
-        maxLength={6000}
-        value={text}
-        disabled={saved === null}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Para entrar numa aventura em andamento: o que já aconteceu, quem é quem, o objetivo do grupo e como o personagem chegou."
-      />
-      <p className="hint">
-        {text.length}/6000 · escreva só o que o personagem pode saber. Quanto maior, mais tokens por fala.
-      </p>
-      <div className="row">
-        <button className="primary" disabled={saved === null || text === saved}>
-          {text === saved && saved ? "Salva" : "Salvar história"}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-export function Campaign({ session, run }: { session: GameSession | null; run: Run }) {
+export function Campaign({ session, run, live, dictate }: Props) {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<Omit<Memory, "id"> | Memory>(EMPTY as Omit<Memory, "id">);
@@ -95,7 +59,7 @@ export function Campaign({ session, run }: { session: GameSession | null; run: R
   return (
     <div className="columns">
       <section>
-        <StorySoFar run={run} />
+        <StorySoFar run={run} live={live} dictate={dictate} onSaved={load} />
         <h2>Estado da aventura</h2>
         {session ? (
           FIELDS.map(([key, label]) => (
