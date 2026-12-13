@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { api } from "../api";
 import type { Run } from "../App";
 
@@ -26,15 +26,13 @@ export type PlayView = {
   suggestions: { id: number; label: string; heard: string }[];
 };
 
-type Props = { run: Run; view: PlayView | null; character: string; inSession: boolean };
+type Props = { run: Run; view: PlayView; character: string; inSession: boolean; children: ReactNode };
 
 /** Ficha em jogo: o app aplica as regras; o mestre continua decidindo o que acontece. */
-export function Play({ run, view, character, inSession }: Props) {
+export function Play({ run, view, character, inSession, children }: Props) {
   const [amount, setAmount] = useState("5");
   const [message, setMessage] = useState("");
   useEffect(() => setMessage(""), [character]);
-  if (!view) return null;
-
   const { state } = view;
   const value = Math.max(0, Math.min(999, Number(amount) || 0));
   const act = (action: string, extra: { value?: number; name?: string } = {}) =>
@@ -46,8 +44,7 @@ export function Play({ run, view, character, inSession }: Props) {
   const down = state.hp <= 0 && !state.dead;
 
   return (
-    <section className="play" aria-labelledby="play-title">
-      <h2 id="play-title">{character} em jogo</h2>
+    <>
 
       {view.suggestions.map((s) => (
         <div key={s.id} className="heard-event" role="alert">
@@ -98,6 +95,8 @@ export function Play({ run, view, character, inSession }: Props) {
         {state.in_combat && <button onClick={() => act("end_combat")}>Fim do combate</button>}
       </div>
 
+      {children}
+
       <div className="play-group">
         {view.resources.map((r) => (
           <button key={r.key} disabled={!inSession || r.left <= 0 || state.hp <= 0} onClick={() => act("resource", { name: r.key })}>
@@ -106,29 +105,39 @@ export function Play({ run, view, character, inSession }: Props) {
         ))}
       </div>
 
+      {/* so as condicoes ativas ficam a vista; as outras entram pela lista */}
       <div className="play-group" role="group" aria-label="Condições">
-        {view.conditions.map((name) => {
-          const on = state.conditions.includes(name);
-          return (
-            <button key={name} className={on ? "condition on" : "condition"} aria-pressed={on} onClick={() => act("condition", { name, value: on ? 0 : 1 })}>
-              {name}
-            </button>
-          );
-        })}
+        {state.conditions.map((name) => (
+          <button key={name} className="condition on" aria-label={`Remover condição ${name}`} onClick={() => act("condition", { name, value: 0 })}>
+            {name} ×
+          </button>
+        ))}
+        <select
+          className="add-condition"
+          aria-label="Adicionar condição"
+          value=""
+          onChange={(e) => e.target.value && act("condition", { name: e.target.value, value: 1 })}
+        >
+          <option value="">+ condição</option>
+          {view.conditions.filter((c) => !state.conditions.includes(c)).map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
       </div>
 
-      <div className="play-group">
-        <button onClick={() => act("rest", { name: "curto" })}>Descanso curto</button>
-        <button disabled={!inSession || view.hit_dice_left <= 0 || state.hp <= 0} onClick={() => act("hit_die")}>
-          Gastar dado de vida <small>d{view.hit_die} · {view.hit_dice_left}</small>
-        </button>
-        <button onClick={() => act("rest", { name: "longo" })}>Descanso longo</button>
-        <button className="quiet" onClick={() => window.confirm("Restaurar vida, condições e recursos?") && act("reset")}>
-          Restaurar ficha
-        </button>
-      </div>
+      <details className="rests">
+        <summary>Descansos e ficha</summary>
+        <div className="play-group">
+          <button onClick={() => act("rest", { name: "curto" })}>Descanso curto</button>
+          <button disabled={!inSession || view.hit_dice_left <= 0 || state.hp <= 0} onClick={() => act("hit_die")}>
+            Gastar dado de vida <small>d{view.hit_die} · {view.hit_dice_left}</small>
+          </button>
+          <button onClick={() => act("rest", { name: "longo" })}>Descanso longo</button>
+          <button className="quiet" onClick={() => window.confirm("Restaurar vida, condições e recursos?") && act("reset")}>
+            Restaurar ficha
+          </button>
+        </div>
+      </details>
 
-      <p className="play-message" role="status">{message}</p>
-    </section>
+      {message && <p className="play-message" role="status">{message}</p>}
+    </>
   );
 }

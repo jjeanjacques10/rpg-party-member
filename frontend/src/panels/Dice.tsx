@@ -33,8 +33,7 @@ export function Dice({ run, sessionId, character }: { run: Run; sessionId: numbe
   const quick = options.filter((o) => o.label === "Iniciativa" || o.group === "ataque" || o.group === "dano");
 
   return (
-    <section className="dice" aria-labelledby="dice-title">
-      <h2 id="dice-title">Dados de {character}</h2>
+    <div className="dice" role="group" aria-label={`Dados de ${character}`}>
       <div className="dice-quick">
         {quick.map((o) => (
           <button key={o.label} onClick={() => roll(o.label)}>
@@ -83,6 +82,6 @@ export function Dice({ run, sessionId, character }: { run: Run; sessionId: numbe
           </>
         )}
       </p>
-    </section>
+    </div>
   );
 }

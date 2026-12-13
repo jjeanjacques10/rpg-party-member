@@ -5,7 +5,6 @@ import { Character } from "./panels/Character";
 import { DiceOverlay } from "./panels/DiceOverlay";
 import { People } from "./panels/People";
 import { StatusBand } from "./panels/StatusBand";
-import { Scene } from "./panels/Scene";
 import { Settings } from "./panels/Settings";
 import { Table } from "./panels/Table";
 import { Usage } from "./panels/Usage";
@@ -142,6 +141,13 @@ export function App() {
           <Crest name={name} />
           <h1>{name}</h1>
         </div>
+        <nav aria-label="Seções">
+        {TABS.map((tabName) => (
+          <button key={tabName} className={tab === tabName ? "tab active" : "tab"} aria-current={tab === tabName ? "page" : undefined} onClick={() => setTab(tabName)}>
+            {tabName}
+          </button>
+        ))}
+        </nav>
         <div className="controls">
           {!inSession ? (
             <button className="primary" onClick={() => run(() => api("/session/start", "POST"))}>
@@ -185,13 +191,6 @@ export function App() {
           )}
         </div>
       </header>
-      <nav aria-label="Seções">
-        {TABS.map((tabName) => (
-          <button key={tabName} className={tab === tabName ? "tab active" : "tab"} aria-current={tab === tabName ? "page" : undefined} onClick={() => setTab(tabName)}>
-            {tabName}
-          </button>
-        ))}
-      </nav>
       {shownError && (
         <div className={warning ? "notice warning" : "notice"} role={warning ? "status" : "alert"}>
           <p>
@@ -208,9 +207,7 @@ export function App() {
         </div>
       )}
       {tab === "Mesa" && (
-        <Table live={live} run={run} people={people}>
-          <Scene state={state} run={run} narrate={narrate} draft={live.draft.scene} />
-        </Table>
+        <Table live={live} run={run} people={people} narrate={narrate} />
       )}
       {/* sempre montadas: trocar de aba nao perde a gravacao de voz nem a importacao */}
       <div hidden={tab !== "Participantes"}>

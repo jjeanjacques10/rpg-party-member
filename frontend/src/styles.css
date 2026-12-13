@@ -446,3 +446,48 @@ button.condition.on { background: var(--danger-fill); border-color: var(--danger
   border: 2px solid var(--gold); border-radius: 10px; background: var(--inset); }
 .heard-event span { flex: 1; min-width: 200px; }
 .play-message { min-height: 1.4em; margin: 8px 0 0; font-style: italic; }
+
+/* Cabecalho compacto: faixa baixa e uma unica linha com nome, abas e controles */
+.top { padding: 6px 0 4px; }
+.top .band { padding: 6px 14px; gap: 4px 12px; }
+.top .seal { width: 40px; height: 40px; }
+.top .band-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.top .band-text strong { font-size: 1.45rem; }
+.top .band-clock { font-size: 1.4rem; }
+.masthead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 4px 0 14px;
+  padding-bottom: 0; border-bottom: 3px double var(--gold); }
+.masthead .nameplate { display: flex; align-items: center; gap: 8px; }
+.masthead .nameplate svg { width: 32px; height: 36px; }
+.masthead h1 { font-size: 1.5rem; }
+.masthead nav { margin: 0; border: 0; flex: 1; }
+.masthead button.tab { padding: 4px 9px 6px; font-size: 1.05rem; }
+.masthead .controls { margin: 0 0 4px; }
+
+/* Mesa: resposta e combate a esquerda, transcricao ocupando a coluna inteira */
+.call-row .narrate { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; font-size: 1.15rem; }
+.scene-live { margin-top: 10px; }
+.scene-live p { margin: 4px 0 0; }
+.scene-text { margin: 12px 0 0; }
+.scene-text textarea { font-style: italic; }
+.mesa .latest { margin-top: 12px; }
+.log { position: sticky; top: 78px; display: flex; flex-direction: column; height: calc(100vh - 160px); min-height: 360px; }
+.log .scroll { flex: 1; min-height: 0; max-height: none; }
+
+/* Combate */
+.combat .dice { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--gold-faint); }
+.combat .dice-result { min-height: 0; margin-top: 8px; }
+.combat .dice-result:empty { display: none; }
+.combat .dice-result strong { font-size: 2rem; }
+.add-condition { font-size: .9rem; padding: 2px 8px; border-radius: 99px; color: var(--soft); }
+.rests { margin-top: 10px; }
+.rests summary { color: var(--soft); }
+
+@media (max-width: 900px) {
+  .log { position: static; height: auto; }
+  .log .scroll { max-height: 50vh; }
+}
+
+@media (max-width: 1000px) {
+  .masthead nav { order: 3; flex-basis: 100%; }
+  .masthead .controls { margin-left: auto; }
+}

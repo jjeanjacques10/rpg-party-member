@@ -1,22 +1,23 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Interaction, type Participant } from "../api";
 import type { Run } from "../App";
 import type { useLive } from "../useLive";
-import { Dice } from "./Dice";
+import { Combat } from "./Combat";
 import { Monsters } from "./Monsters";
-import { Play } from "./Play";
+import { SceneStatus, SceneText } from "./Scene";
+import { Quill } from "../ornaments";
 
 type Props = {
   live: ReturnType<typeof useLive>;
   run: Run;
   people: Participant[];
-  children: ReactNode; // a cena, entre a resposta e a transcricao
+  narrate: () => void;
 };
 
 const meta = (a: Interaction) =>
   `${(a.latency_ms / 1000).toFixed(1)} s${a.cost_usd ? ` · US$ ${a.cost_usd.toFixed(4)}` : ""}`;
 
-export function Table({ live, run, people, children }: Props) {
+export function Table({ live, run, people, narrate }: Props) {
   const { state, utterances, version, draft, heard, reload } = live;
   const [question, setQuestion] = useState("");
   const [speech, setSpeech] = useState("");
@@ -33,6 +34,7 @@ export function Table({ live, run, people, children }: Props) {
   const thinking = state?.status.llm === "thinking";
   const busy = thinking || state?.status.tts === "speaking";
   const recording = state?.status.scene === "recording" || state?.status.voice === "recording";
+  const narrating = state?.status.scene === "recording";
   const interruptible = busy || heard !== "" || state?.status.scene === "recording";
 
   useEffect(() => {
@@ -78,11 +80,20 @@ export function Table({ live, run, people, children }: Props) {
             <button className="primary call" disabled={!inSession || busy || recording} onClick={call}>
               Chamar <kbd>C</kbd>
             </button>
+            <button
+              className={narrating ? "stop narrate" : "strong narrate"}
+              disabled={!inSession || state?.status.scene === "transcribing"}
+              onClick={narrate}
+            >
+              <Quill />
+              {narrating ? "Usar cena" : "Narrar cena"} <kbd>N</kbd>
+            </button>
             <button disabled={!inSession || !interruptible} onClick={() => run(() => api("/cancel", "POST"))}>
               Interromper <kbd>Esc</kbd>
             </button>
           </div>
 
+          <SceneStatus state={state} draft={live.draft.scene} />
           {thinking && <p className="thinking-note">{name} está pensando numa nova resposta…</p>}
           {latest ? (
             <figure className={thinking ? "latest stale" : "latest"} aria-live="polite">
@@ -116,6 +127,8 @@ export function Table({ live, run, people, children }: Props) {
             <button disabled={!inSession || busy || recording || !question.trim()}>Perguntar</button>
           </form>
 
+          <SceneText state={state} run={run} />
+
           {older.length > 0 && (
             <details className="older">
               <summary>Respostas anteriores ({older.length})</summary>
@@ -130,10 +143,8 @@ export function Table({ live, run, people, children }: Props) {
             </details>
           )}
         </section>
-        <Play run={run} view={live.play} character={name} inSession={inSession} />
-        <Dice run={run} sessionId={state?.session?.id ?? null} character={name} />
+        <Combat run={run} view={live.play} character={name} sessionId={state?.session?.id ?? null} />
         <Monsters run={run} enabled={!!state?.show_monsters} inSession={inSession} monsters={live.monsters} />
-        {children}
       </div>
 
       <section className="log" aria-labelledby="log-title">
