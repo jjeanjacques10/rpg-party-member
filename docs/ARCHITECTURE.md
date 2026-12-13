@@ -37,10 +37,11 @@ topo do contexto, e não conta como fala da mesa nem ativa o personagem.
 `[[rolar: nome]]`; o app remove o marcador, rola e anuncia. O marcador só é lido da saída do modelo,
 nunca da transcrição.
 
-## Monstros em cena
+## Em cena
 
-`monsters.py` compara as falas com um catálogo local (sem LLM) e busca uma imagem de uso livre no
-Wikimedia Commons, em segundo plano. O resultado só vai para a tela: nunca para o prompt.
+`people.py` (NPCs) e `monsters.py` (criaturas) comparam as falas com listas locais, sem LLM, e buscam
+uma imagem de uso livre em segundo plano. O grupo vem da ficha e dos participantes. O resultado só vai
+para a tela: nunca para o prompt.
 
 ## Regras
 

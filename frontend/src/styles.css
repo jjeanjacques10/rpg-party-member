@@ -491,3 +491,13 @@ button.condition.on { background: var(--danger-fill); border-color: var(--danger
   .masthead nav { order: 3; flex-basis: 100%; }
   .masthead .controls { margin-left: auto; }
 }
+
+/* Em cena: grupo em fichas pequenas, depois NPCs e criaturas */
+.group-title { margin: 14px 0 6px; font-size: 1rem; color: var(--soft); }
+.party { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; }
+.party li { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--gold-faint); border-radius: 99px; background: var(--inset); }
+.party li.ai { border: 2px solid var(--wine); }
+.party img, .party .initial { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+.party .initial { display: grid; place-items: center; font: 700 1.1rem var(--display); background: var(--wine-fill); color: var(--on-fill); }
+.party .who { display: flex; flex-direction: column; line-height: 1.2; max-width: 190px; }
+.party small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

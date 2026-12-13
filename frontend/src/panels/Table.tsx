@@ -3,7 +3,7 @@ import { api, type Interaction, type Participant } from "../api";
 import type { Run } from "../App";
 import type { useLive } from "../useLive";
 import { Combat } from "./Combat";
-import { Monsters } from "./Monsters";
+import { InScene } from "./InScene";
 import { SceneStatus, SceneText } from "./Scene";
 import { Quill } from "../ornaments";
 
@@ -144,7 +144,13 @@ export function Table({ live, run, people, narrate }: Props) {
           )}
         </section>
         <Combat run={run} view={live.play} character={name} sessionId={state?.session?.id ?? null} />
-        <Monsters run={run} enabled={!!state?.show_monsters} inSession={inSession} monsters={live.monsters} />
+        <InScene
+          run={run}
+          enabled={!!state?.show_monsters}
+          inSession={inSession}
+          sightings={live.monsters}
+          refresh={`${state?.character}:${state?.session?.id}:${people.length}:${live.play?.state.hp}:${live.play?.state.conditions}`}
+        />
       </div>
 
       <section className="log" aria-labelledby="log-title">

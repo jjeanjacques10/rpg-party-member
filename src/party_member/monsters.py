@@ -129,10 +129,11 @@ class MonsterLibrary:
         saved = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
         self.aliases: dict[str, str] = saved.get("aliases", {})  # palavra ouvida -> nome correto
         self.images: dict[str, dict[str, Any]] = saved.get("images", {})
+        self.people: list[str] = saved.get("people", [])  # NPCs confirmados pela mesa
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        data = {"aliases": self.aliases, "images": self.images}
+        data = {"aliases": self.aliases, "images": self.images, "people": self.people}
         self.path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def lookup(self, name: str) -> Monster:
@@ -189,16 +190,17 @@ class MonsterLibrary:
 
     def picture(self, name: str, step: int = 0) -> dict[str, str] | None:
         """Imagem escolhida para o monstro (baixada uma vez). `step` passa para a proxima."""
-        monster = self.lookup(name)
+        return self.picture_of(self.lookup(name), step)
+
+    def picture_of(self, monster: Monster, step: int = 0) -> dict[str, str] | None:
         key = re.sub(r"[^a-z0-9]+", "-", plain(monster.name)).strip("-") or "monstro"
         entry = self.images.get(key)
-        if entry is None:
+        if entry is None or not entry["candidates"]:
             entry = {"candidates": self._search(monster), "index": 0}
+            if not entry["candidates"]:
+                return None  # nao guarda o vazio: numa proxima vez pode haver imagem
             self.images[key] = entry
         candidates = entry["candidates"]
-        if not candidates:
-            self.save()
-            return None
         entry["index"] = (entry["index"] + step) % len(candidates)
         chosen = candidates[entry["index"]]
         file = next(iter(self.folder.glob(f"{key}-{entry['index']}.*")), None)

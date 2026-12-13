@@ -107,6 +107,7 @@ class Enabled(BaseModel):
 
 class MonsterName(BaseModel):
     name: str = Field(min_length=2, max_length=60)
+    kind: Literal["monster", "npc"] = "monster"
 
 
 class Voice(BaseModel):
@@ -260,6 +261,10 @@ def create_app(env: EnvSettings | None = None, manager: SessionManager | None = 
     async def monsters():
         return manager.visible_monsters()
 
+    @app.get("/api/party")
+    async def party():
+        return manager.party()
+
     @app.put("/api/monsters/enabled")
     async def monsters_enabled(body: Enabled):
         manager.set_monsters(body.enabled)
@@ -267,7 +272,7 @@ def create_app(env: EnvSettings | None = None, manager: SessionManager | None = 
 
     @app.post("/api/monsters")
     async def add_monster(body: MonsterName):
-        manager.add_monster(body.name)
+        manager.add_monster(body.name, body.kind)
         return {"ok": True}
 
     @app.post("/api/monsters/{monster_id}/confirm")

@@ -18,7 +18,7 @@ from typing import Any
 
 import numpy as np
 
-from . import dice, initiative, offgame, rules
+from . import dice, initiative, offgame, people, rules
 from .activation import ActivationDetector, plain
 from .audio.capture import AudioPipeline
 from .audio.playback import Player
@@ -42,7 +42,7 @@ from .importer import (
 )
 from .llm import LLMError, LLMProvider, LLMResponse, create_provider, estimate_cost
 from .memory import CampaignStore
-from .monsters import Monster, MonsterLibrary
+from .monsters import MonsterLibrary
 from .tts import TTSProvider, create_tts, speakable, split_sentences
 from .tts.voices import DEFAULT_SAMPLE, list_voices, save_character_voice
 
@@ -619,25 +619,70 @@ class SessionManager:
     def _publish_monsters(self) -> None:
         self.bus.publish("monsters", self.visible_monsters())
 
-    def _spot_monsters(self, text: str) -> None:
-        if not self.runtime.show_monsters or self.session_id is None:
-            return
+    # --- quem esta em cena: grupo, NPCs citados e criaturas -------------------
+    def party(self) -> list[dict[str, Any]]:
+        """Os herois: o personagem, quem joga e os companheiros anotados na ficha."""
+        character = self.character
+        me: dict[str, Any] = {
+            "name": character.name, "kind": "ai", "note": "o personagem do app",
+            "portrait": character.portrait is not None,
+        }  # fmt: skip
+        if character.dnd5e:
+            who, state = self.play_state()
+            me.update(hp=state.hp, max_hp=who.max_hp, conditions=state.conditions)
+        members = {plain(character.name): me}
+        for person in self._people:
+            name = person.character_name or person.player_name
+            if person.role != "mestre" and name:
+                note = f"jogado por {person.player_name}" if person.character_name else "jogador"
+                members.setdefault(plain(name), {"name": name, "kind": "player", "note": note})
+        for name, note in (character.sheet.get("party") or {}).items():
+            key = plain(str(name))
+            if key in members:
+                members[key].setdefault("about", str(note))
+            else:
+                members[key] = {"name": str(name), "kind": "companion", "note": str(note)}
+        return list(members.values())
+
+    def _party_names(self) -> list[str]:
+        names = [str(m["name"]) for m in self.party()]
+        names += [n for p in self._people for n in (p.player_name, p.character_name) if n]
+        return names + [word for name in names for word in name.split()]
+
+    def _known_npcs(self) -> list[str]:
+        session = self.store.get_session(self.session_id) if self.session_id else None
+        noted = re.split(r"[,;\n]", session.npcs) if session and session.npcs else []
+        return [n.strip() for n in [*self.library.people, *noted] if n.strip()]
+
+    def _fresh_scene(self) -> None:
         if self._monster_session != self.session_id:
             self._monster_session, self.monsters = self.session_id, []
             self._ignored_monsters = set()
-        for heard, monster in self.library.detect(text):
-            self._show_monster(monster, heard)
 
-    def _show_monster(self, monster: Monster, heard: str) -> None:
-        known = {m["name"] for m in self.monsters}
-        if monster.name in known or monster.name in self._ignored_monsters:
+    def _spot_monsters(self, text: str) -> None:
+        if not self.runtime.show_monsters or self.session_id is None:
+            return
+        self._fresh_scene()
+        for npc in people.detect(text, self._known_npcs(), self._party_names()):
+            self._show(npc.name, npc.heard, "npc", npc.role)
+        for heard, monster in self.library.detect(text):
+            self._show(monster.name, heard, "monster")
+
+    def _show(self, name: str, heard: str, kind: str, role: str = "") -> None:
+        if name in self._ignored_monsters or any(m["name"] == name for m in self.monsters):
+            return
+        if kind == "npc" and " " in name:  # "Prefeito Aldo" substitui o "Prefeito" anonimo
+            self.monsters = [
+                m for m in self.monsters if m["name"] != people.ROLES.get(role, ("",))[0]
+            ]
+        elif kind == "npc" and any(m["kind"] == "npc" and m["role"] == role for m in self.monsters):
             return
         self._monster_id += 1
         sighting = {
-            "id": self._monster_id, "name": monster.name, "heard": heard,
+            "id": self._monster_id, "name": name, "heard": heard, "kind": kind, "role": role,
             "confirmed": False, "image": None, "searching": True,
         }  # fmt: skip
-        self.monsters = [sighting, *self.monsters][:8]
+        self.monsters = [sighting, *self.monsters][:12]
         self._publish_monsters()
         self._load_picture(sighting)
 
@@ -645,7 +690,13 @@ class SessionManager:
         async def load() -> None:
             name = sighting["name"]
             try:
-                image = await asyncio.to_thread(self.library.picture, name, step)
+                if sighting["kind"] == "monster":
+                    image = await asyncio.to_thread(self.library.picture, name, step)
+                elif sighting["role"]:  # NPC: ilustracao do cargo; so o nome, sem cargo, fica sem
+                    query = people.picture_query(sighting["role"])
+                    image = await asyncio.to_thread(self.library.picture_of, query, step)
+                else:
+                    image = None
             except Exception as error:  # sem internet ou servico fora: fica sem imagem
                 log.warning("Sem imagem para %s: %s", name, type(error).__name__)
                 image = None
@@ -664,18 +715,32 @@ class SessionManager:
             raise KeyError(monster_id)
         return found
 
+    def _remember(self, sighting: dict[str, Any]) -> None:
+        if sighting["kind"] == "npc" and " " in sighting["name"]:
+            if sighting["name"] not in self.library.people:
+                self.library.people.append(sighting["name"])
+                self.library.save()
+
     def confirm_monster(self, monster_id: int) -> None:
-        self._monster(monster_id)["confirmed"] = True
+        sighting = self._monster(monster_id)
+        sighting["confirmed"] = True
+        self._remember(sighting)
         self._publish_monsters()
 
     def rename_monster(self, monster_id: int, name: str) -> None:
-        """Correcao do nome; a palavra ouvida passa a ser reconhecida como o monstro certo."""
+        """Correcao do nome; para criaturas, a palavra ouvida passa a valer pelo nome certo."""
         sighting = self._monster(monster_id)
-        monster = self.library.lookup(name)
-        if sighting["heard"]:
-            self.library.aliases[sighting["heard"]] = monster.name
+        if sighting["kind"] == "npc":
+            clean = name.strip()
+            sighting.update(name=clean, role=people.role_of(clean), confirmed=True, image=None)
+            self.library.people = [p for p in self.library.people if p != clean] + [clean]
             self.library.save()
-        sighting.update(name=monster.name, confirmed=True, image=None)
+        else:
+            monster = self.library.lookup(name)
+            if sighting["heard"]:
+                self.library.aliases[sighting["heard"]] = monster.name
+                self.library.save()
+            sighting.update(name=monster.name, confirmed=True, image=None)
         self._publish_monsters()
         self._load_picture(sighting)
 
@@ -688,14 +753,12 @@ class SessionManager:
         self.monsters = [m for m in self.monsters if m is not sighting]
         self._publish_monsters()
 
-    def add_monster(self, name: str) -> None:
+    def add_monster(self, name: str, kind: str = "monster") -> None:
         self.require_session()
-        if self._monster_session != self.session_id:
-            self._monster_session, self.monsters = self.session_id, []
-            self._ignored_monsters = set()
-        monster = self.library.lookup(name)
-        self._ignored_monsters.discard(monster.name)
-        self._show_monster(monster, "")
+        self._fresh_scene()
+        shown = self.library.lookup(name).name if kind == "monster" else name.strip()
+        self._ignored_monsters.discard(shown)
+        self._show(shown, "", kind, people.role_of(shown) if kind == "npc" else "")
 
     def set_monsters(self, enabled: bool) -> None:
         """Liga sem reiniciar o microfone e ja olha as falas recentes."""

@@ -185,19 +185,21 @@ Com o filtro ligado (Configuração → Iniciativa), o Ollama local separa o que
 na busca nem no resumo. **Nada é apagado:** use "mostrar fora do jogo" e o menu ⋯ para corrigir um
 engano. Quem chama o personagem nunca é filtrado.
 
-## Monstros em cena
+## Em cena
 
-Na aba Mesa, clique em **Mostrar monstros citados**. Quando a mesa fala um nome de criatura (lista de
-cerca de 50, em português), aparece um cartão com uma ilustração do
-[Wikimedia Commons](https://commons.wikimedia.org), com autor e licença. Não usa LLM nem tokens, e não
-entra no que o personagem sabe.
+Na aba Mesa, clique em **Mostrar quem está em cena**. Aparecem três grupos:
 
-- **Confirmar**, **Corrigir nome** (o app passa a reconhecer a palavra ouvida como o nome certo),
-  **Outra imagem** ou **Remover**. Também dá para adicionar pelo nome.
-- A busca precisa de internet e envia só o nome do monstro. As imagens ficam em `data/monsters/`; sem
-  resultado, o cartão fica sem imagem.
-- A busca erra às vezes: são ilustrações livres, não a arte do seu livro. Criaturas fora da lista
-  precisam ser adicionadas pelo nome.
+- **Grupo:** o personagem (com vida e condições), quem foi cadastrado em Participantes e os
+  companheiros listados em `party` na ficha.
+- **Personagens do mestre:** reconhecidos pelo cargo ("o ferreiro", "prefeito Aldo"), por nomes que
+  você já confirmou ou pelos anotados em "NPCs envolvidos". Um nome próprio solto, nunca visto, não é
+  reconhecido: adicione pelo nome.
+- **Criaturas:** lista de cerca de 50 nomes em português.
+
+As ilustrações vêm do [Wikimedia Commons](https://commons.wikimedia.org), com autor e licença; para
+NPCs são retratos genéricos do cargo. Cada cartão tem **Confirmar**, **Corrigir**, **Outra imagem** e
+**Remover**. Nada disso usa LLM nem tokens, e não entra no que o personagem sabe. A busca precisa de
+internet e envia só o cargo ou o nome da criatura; sem resultado, o cartão fica sem imagem.
 
 ## Transcrição ao vivo
 

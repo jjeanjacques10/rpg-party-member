@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type State, type Utterance } from "./api";
 import type { Roll } from "./panels/DiceOverlay";
-import type { Monster } from "./panels/Monsters";
+import type { Sighting } from "./panels/InScene";
 import type { PlayView } from "./panels/Play";
 
 /** Estado e transcricao em tempo real via WebSocket, com reconexao. */
@@ -9,7 +9,7 @@ export function useLive() {
   const [state, setState] = useState<State | null>(null);
   const [utterances, setUtterances] = useState<Utterance[]>([]);
   const [connected, setConnected] = useState(false);
-  const [monsters, setMonsters] = useState<Monster[]>([]);
+  const [monsters, setMonsters] = useState<Sighting[]>([]);
   const [play, setPlay] = useState<PlayView | null>(null);
   const [rolls, setRolls] = useState<{ id: number; rolls: Roll[] } | null>(null);
   const [version, setVersion] = useState(0); // muda a cada resposta, para recarregar listas
@@ -20,7 +20,7 @@ export function useLive() {
 
   const reload = useCallback(async () => {
     setUtterances(await api<Utterance[]>("/utterances"));
-    setMonsters(await api<Monster[]>("/monsters"));
+    setMonsters(await api<Sighting[]>("/monsters"));
     setPlay(await api<PlayView | null>("/play"));
   }, []);
 
