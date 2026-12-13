@@ -1,0 +1,95 @@
+[project]
+name = "party-member"
+version = "0.1.0"
+description = "Jogador artificial local para RPG de mesa"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "anthropic>=2.20,<3",
+    # faster-whisper 1.2.1 usa um argumento removido em versoes novas do PyAV (decode_audio).
+    "av>=11,<17",
+    "fastapi>=0.168,<0.169",
+    "faster-whisper==1.2.1",
+    "kokoro-onnx==0.6.1",
+    "numpy>=2,<3",
+    "ollama==0.6.5",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "pyyaml>=6,<7",
+    "rapidfuzz>=3.14,<4",
+    "silero-vad==6.3",
+    "onnxruntime>=1.20",
+    "sounddevice==0.5.6",
+    "soundfile==0.14.0",
+    "soxr>=1.2,<2",
+    "sqlmodel==0.0.50",
+    "torch>=2.6",
+    "uvicorn[standard]>=0.56,<0.57",
+    "pypdf>=6",
+    "python-docx>=1.2,<2",
+    "openpyxl>=3.1,<4",
+    "pillow>=12",
+    "pi-heif>=1",
+    "sherpa-onnx>=1.12",
+    "d20>=1.1,<2",
+    "httpx>=0.29",
+]
+
+[project.optional-dependencies]
+# Bibliotecas CUDA para Faster-Whisper (Windows/Linux com GPU NVIDIA)
+cuda = [
+    "nvidia-cublas-cu12; sys_platform != 'darwin'",
+    "nvidia-cudnn-cu12>=9,<10; sys_platform != 'darwin'",
+]
+denoise = ["noisereduce>=3,<4"]
+# Piper e GPL-3.0; instalado apenas sob demanda
+piper = ["piper-tts==1.9.1"]
+
+[project.scripts]
+party-member = "party_member.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9,<10",
+    "pytest-asyncio>=1.5,<2",
+    "httpx>=0.29",
+    "ruff>=0.17,<0.18",
+    "pyright>=1.1.414",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/party_member"]
+
+# O PyTorch so e usado pelo wrapper do Silero VAD; a versao CPU basta e evita ~2 GB.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = ["integration: usa os modelos reais de audio (precisa baixa-los antes)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+ignore = ["E501"]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "basic"

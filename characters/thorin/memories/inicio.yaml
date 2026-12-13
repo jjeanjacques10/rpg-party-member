@@ -1,0 +1,20 @@
+- scope: long
+  category: quest
+  title: Procurar Durin
+  content: Meu irmão Durin sumiu há sete anos procurando o Machado-Rei. A última pista aponta para ruínas ao norte.
+  importance: 5
+- scope: personal
+  category: promise
+  title: Promessa à minha mãe
+  content: Prometi que volto com Durin ou com notícias dele.
+  importance: 4
+- scope: long
+  category: relationship
+  title: Dívida com Elara
+  content: Elara me tirou de uma emboscada na estrada. Devo uma a ela, mesmo ela sendo elfa.
+  importance: 3
+- scope: long
+  category: location
+  title: Vila de Pedravale
+  content: A party aceitou investigar o sumiço de mineradores em Pedravale a pedido do prefeito Aldo.
+  importance: 3

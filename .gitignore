@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+data/
+models/
+frontend/node_modules/
+frontend/dist/
+.pytest_cache/
+.ruff_cache/
+
+# Local: configuracao do editor e notas de trabalho
+.claude/
+docs/UX_REVIEW.md
