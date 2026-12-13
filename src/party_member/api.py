@@ -66,6 +66,19 @@ class SessionPatch(BaseModel):
     summary: str | None = None
 
 
+class Presence(BaseModel):
+    present: bool
+
+
+class MemberStatus(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    status: Literal["present", "away", "removed"]
+
+
+class StoryText(BaseModel):
+    text: str = Field(max_length=6000)
+
+
 class Consent(BaseModel):
     consent: bool = False
 
@@ -264,6 +277,25 @@ def create_app(env: EnvSettings | None = None, manager: SessionManager | None = 
     @app.get("/api/party")
     async def party():
         return manager.party()
+
+    @app.put("/api/party")
+    async def member_status(body: MemberStatus):
+        manager.set_member(body.name, body.status)
+        return {"ok": True}
+
+    @app.post("/api/monsters/{monster_id}/presence")
+    async def presence(monster_id: int, body: Presence):
+        manager.set_presence(monster_id, body.present)
+        return {"ok": True}
+
+    @app.get("/api/story")
+    async def story():
+        return {"text": store.get_story(manager.character.slug)}
+
+    @app.put("/api/story")
+    async def save_story(body: StoryText):
+        store.set_story(manager.character.slug, body.text.strip())
+        return {"ok": True}
 
     @app.put("/api/monsters/enabled")
     async def monsters_enabled(body: Enabled):

@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 
 from .activation import plain
-from .monsters import Monster
+from .monsters import Monster, _forms
 
 # cargo -> (rotulo, busca de imagem em ingles, palavra esperada no titulo)
 ROLES: dict[str, tuple[str, str, str]] = {
@@ -87,3 +87,58 @@ def detect(text: str, known: list[str], party: list[str]) -> list[Npc]:
     # "prefeito" sozinho some quando ja ha um "Prefeito Aldo"
     named_roles = {n.role for n in found.values() if " " in n.name}
     return [n for n in found.values() if " " in n.name or n.role not in named_roles]
+
+
+# --- quem saiu ou voltou -------------------------------------------------------
+_LEAVE = (
+    r"(?:se )?(?:vai embora|vao embora|foi embora|foram embora|foge|fogem|fugiu|fugiram|desaparece|"
+    r"desaparecem|desapareceu|desapareceram|some|somem|sumiu|sumiram|morre|morrem|morreu|morreram|"
+    r"cai mort[oa]|caiu mort[oa]|(?:e|foi|foram|sao) (?:mort|derrotad)[oa]s?|despede|despediu|afasta|"
+    r"afastou|retira|retirou|bate em retirada|deixa o grupo|deixou o grupo|vai na frente|"
+    r"fica para tras|ficou para tras|"
+    r"(?:sai|saiu|saem|sairam)(?=$| de cena| do grupo| embora| correndo| fugindo| pela porta))"
+)
+_ARRIVE = (
+    r"(?:volta|voltou|voltam|voltaram|retorna|retornou|retornam|chega|chegou|chegam|chegaram|"
+    r"aparece|apareceu|aparecem|apareceram|reaparece|reapareceu|surge|surgiu|surgem|entra|entrou|"
+    r"entram|(?:sai|saem|saiu)(?= de tras| das sombras| da escuridao))"
+)
+_KILLED = r"(?:matei|matou|matamos|mataram|derrotei|derrotou|derrotamos|derrotaram|abateu)"
+# Entre o nome e o verbo cabem ate duas palavras, mas nunca outro sujeito nem uma negacao.
+_GAP = r"(?: (?!(?:nao|nunca|quase|quer|pode|tenta|tentou|quando|o|a|os|as|um|uma|e)\b)\w+){0,2}?"
+_OBJECT_BEFORE = r"(?<!\bdo )(?<!\bda )(?<!\bde )(?<!\bdos )(?<!\bdas )(?<!\bno )(?<!\bna )"
+_TITLES = {"irma", "irmao", "senhor", "senhora", "dona", "mestre"}
+
+
+def aliases_for(name: str) -> list[str]:
+    """Como a mesa costuma chamar: nome inteiro e cada parte dele ("prefeito", "aldo")."""
+    full = plain(name)
+    parts = [w for w in full.split() if len(w) > 2 and w not in _TITLES]
+    return [full, *parts] if len(full.split()) > 1 else [full]
+
+
+def presence(text: str, subjects: dict[str, list[str]]) -> dict[str, bool]:
+    """Para quem a fala indica mudanca: False = saiu de cena, True = voltou."""
+    changes: dict[str, bool] = {}
+    for sentence in re.findall(r"[^.!?;]+[.!?;]?", text):
+        if sentence.endswith("?"):
+            continue
+        for clause in re.split(r"\bmas\b", plain(sentence)):
+            clause = " ".join(re.findall(r"\w+", clause))
+            if re.match(r"(se|caso|sera que|e se)\b", clause):
+                continue
+            for key, aliases in subjects.items():
+                longest = sorted({a for a in aliases if a}, key=len, reverse=True)
+                if not longest:
+                    continue
+                who = rf"\b(?:{'|'.join(_forms(a) for a in longest)})\b"
+                left = rf"{_OBJECT_BEFORE}{who}{_GAP} {_LEAVE}\b"
+                killed = rf"(?<!quase )(?<!nao )\b{_KILLED} (?:o |a |os |as )?{who}"
+                back = (
+                    rf"{_OBJECT_BEFORE}{who}{_GAP} {_ARRIVE}\b|\b{_ARRIVE} (?:o |a |os |as )?{who}"
+                )
+                if re.search(left, clause) or re.search(killed, clause):
+                    changes[key] = False
+                elif re.search(back, clause):
+                    changes[key] = True
+    return changes

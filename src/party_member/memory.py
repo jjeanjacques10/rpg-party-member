@@ -15,6 +15,7 @@ from .db import (
     Interaction,
     Memory,
     Participant,
+    Story,
     Utterance,
     now,
 )
@@ -166,6 +167,18 @@ class CampaignStore:
         with self._db() as db:
             row = db.get(CharacterState, character) or CharacterState(character=character)
             row.data = data
+            db.add(row)
+            db.commit()
+
+    def get_story(self, character: str) -> str:
+        with self._db() as db:
+            row = db.get(Story, character)
+        return row.content if row else ""
+
+    def set_story(self, character: str, content: str) -> None:
+        with self._db() as db:
+            row = db.get(Story, character) or Story(character=character)
+            row.content = content
             db.add(row)
             db.commit()
 

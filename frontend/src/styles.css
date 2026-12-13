@@ -18,6 +18,17 @@
   --gold-faint: light-dark(#94722a66, #b9934755);
   --line: light-dark(#86714a, #8a7151);
   --focus: light-dark(#741a2a, #ffd370);
+  /* uma cor por personagem */
+  --who-0: light-dark(#8a1c2b, #f09a92);
+  --who-1: light-dark(#1f4e8c, #8fbcf5);
+  --who-2: light-dark(#2c6a27, #93d283);
+  --who-3: light-dark(#65318f, #c9a2ee);
+  --who-4: light-dark(#9a4506, #f5ac66);
+  --who-5: light-dark(#0b6670, #74d6d6);
+  --who-6: light-dark(#9c2569, #f29ac8);
+  --who-7: light-dark(#6e5a00, #e4cd55);
+  --who-8: light-dark(#46546a, #b4c3da);
+  --who-9: light-dark(#6b3f22, #d9ab88);
   --display: "Grenze", "Alegreya", Georgia, serif;
   --body: "Alegreya", Georgia, serif;
 }
@@ -501,3 +512,13 @@ button.condition.on { background: var(--danger-fill); border-color: var(--danger
 .party .initial { display: grid; place-items: center; font: 700 1.1rem var(--display); background: var(--wine-fill); color: var(--on-fill); }
 .party .who { display: flex; flex-direction: column; line-height: 1.2; max-width: 190px; }
 .party small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.party li, .party li.ai { border: 2px solid var(--who, var(--gold-faint)); }
+.party .initial { background: var(--who); color: var(--page); }
+.party img { border: 2px solid var(--who); }
+.party strong, .beast h3, .line.tinted > strong { color: var(--who); }
+article.beast, article.beast.confirmed { border-color: var(--who); }
+.line.tinted { border-left: 3px solid var(--who); padding-left: 8px; }
+.chip-actions { display: flex; gap: 2px; margin-left: 4px; }
+.chip-actions button { padding: 0 8px; min-height: 26px; font-size: .82rem; border-color: transparent; background: none; color: var(--soft); }
+.party.gone li { opacity: .65; border-style: dashed; }

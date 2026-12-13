@@ -25,6 +25,13 @@ class GameSession(SQLModel, table=True):
     pending: str = ""
 
 
+class Story(SQLModel, table=True):
+    """O que ja aconteceu na campanha antes de o app entrar, escrito pela mesa."""
+
+    character: str = Field(primary_key=True)
+    content: str = ""
+
+
 class Utterance(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     session_id: int = Field(index=True)

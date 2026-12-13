@@ -47,6 +47,7 @@ from .tts import TTSProvider, create_tts, speakable, split_sentences
 from .tts.voices import DEFAULT_SAMPLE, list_voices, save_character_voice
 
 log = logging.getLogger(__name__)
+COLORS = 10  # tons definidos em styles.css
 
 _SUMMARY_CATEGORIES = [
     "event", "npc", "quest", "clue", "relationship", "location", "secret",
@@ -144,6 +145,7 @@ class SessionManager:
         self.library = MonsterLibrary(env.data_dir)
         self.monsters: list[dict[str, Any]] = []  # criaturas na tela nesta sessao
         self._ignored_monsters: set[str] = set()
+        self._away: set[str] = set()  # do grupo, fora de cena nesta sessao
         self._monster_session: int | None = None
         self._monster_id = 0
         self._monster_tasks: set[asyncio.Task] = set()
@@ -622,10 +624,11 @@ class SessionManager:
     # --- quem esta em cena: grupo, NPCs citados e criaturas -------------------
     def party(self) -> list[dict[str, Any]]:
         """Os herois: o personagem, quem joga e os companheiros anotados na ficha."""
+        self._fresh_scene()
         character = self.character
         me: dict[str, Any] = {
             "name": character.name, "kind": "ai", "note": "o personagem do app",
-            "portrait": character.portrait is not None,
+            "portrait": character.portrait is not None, "speakers": [character.name],
         }  # fmt: skip
         if character.dnd5e:
             who, state = self.play_state()
@@ -635,14 +638,42 @@ class SessionManager:
             name = person.character_name or person.player_name
             if person.role != "mestre" and name:
                 note = f"jogado por {person.player_name}" if person.character_name else "jogador"
-                members.setdefault(plain(name), {"name": name, "kind": "player", "note": note})
+                speakers = [person.label, person.character_name, person.player_name]
+                members.setdefault(
+                    plain(name),
+                    {"name": name, "kind": "player", "note": note,
+                     "speakers": [s for s in speakers if s]},
+                )  # fmt: skip
         for name, note in (character.sheet.get("party") or {}).items():
             key = plain(str(name))
             if key in members:
                 members[key].setdefault("about", str(note))
             else:
-                members[key] = {"name": str(name), "kind": "companion", "note": str(note)}
+                members[key] = {
+                    "name": str(name), "kind": "companion", "note": str(note),
+                    "speakers": [str(name)],
+                }  # fmt: skip
+        hidden = set(self.library.hidden)
+        for (key, member), color in zip(members.items(), self._paint(list(members)), strict=True):
+            status = "removed" if key in hidden else "away" if key in self._away else "present"
+            member.update(color=color, status="present" if member["kind"] == "ai" else status)
         return list(members.values())
+
+    def _paint(self, names: list[str]) -> list[int]:
+        """Uma cor por personagem: a mesma entre sessoes e sem repetir na cena atual."""
+        known, taken, result, changed = self.library.colors, set(), [], False
+        for name in names:
+            key = plain(name)
+            color = known.get(key)
+            if color is None or (color in taken and len(taken) < COLORS):
+                free = (c for c in range(COLORS) if c not in taken)
+                color = known[key] = next(free, len(result) % COLORS)
+                changed = True
+            taken.add(color)
+            result.append(color)
+        if changed:
+            self.library.save()
+        return result
 
     def _party_names(self) -> list[str]:
         names = [str(m["name"]) for m in self.party()]
@@ -658,6 +689,50 @@ class SessionManager:
         if self._monster_session != self.session_id:
             self._monster_session, self.monsters = self.session_id, []
             self._ignored_monsters = set()
+            self._away = set()
+
+    def _track_presence(self, text: str) -> None:
+        """Marca quem saiu ou voltou, pelo que foi dito."""
+        subjects = {
+            f"party:{plain(m['name'])}": people.aliases_for(m["name"])
+            for m in self.party()
+            if m["kind"] != "ai"
+        }
+        for sighting in self.monsters:
+            if sighting["kind"] == "npc":
+                aliases = people.aliases_for(sighting["name"])
+            else:
+                aliases = [*self.library.lookup(sighting["name"]).aliases, sighting["heard"]]
+            subjects[f"seen:{sighting['id']}"] = aliases
+        changes = people.presence(text, subjects)
+        for key, present in changes.items():
+            group, name = key.split(":", 1)
+            if group == "party":
+                self._away.discard(name) if present else self._away.add(name)
+            else:
+                for sighting in self.monsters:
+                    if str(sighting["id"]) == name:
+                        sighting["gone"] = not present
+        if changes:
+            self._publish_monsters()
+
+    def set_presence(self, monster_id: int, present: bool) -> None:
+        self._monster(monster_id)["gone"] = not present
+        self._publish_monsters()
+
+    def set_member(self, name: str, status: str) -> None:
+        """present | away (saiu de cena) | removed (tirado do grupo, vale entre sessoes)."""
+        member = next((m for m in self.party() if plain(m["name"]) == plain(name)), None)
+        if member is None or member["kind"] == "ai":
+            raise KeyError(name)
+        key = plain(name)
+        self._away.discard(key)
+        if status == "away":
+            self._away.add(key)
+        hidden = [h for h in self.library.hidden if h != key]
+        self.library.hidden = [*hidden, key] if status == "removed" else hidden
+        self.library.save()
+        self._publish_monsters()
 
     def _spot_monsters(self, text: str) -> None:
         if not self.runtime.show_monsters or self.session_id is None:
@@ -667,6 +742,7 @@ class SessionManager:
             self._show(npc.name, npc.heard, "npc", npc.role)
         for heard, monster in self.library.detect(text):
             self._show(monster.name, heard, "monster")
+        self._track_presence(text)
 
     def _show(self, name: str, heard: str, kind: str, role: str = "") -> None:
         if name in self._ignored_monsters or any(m["name"] == name for m in self.monsters):
@@ -678,9 +754,11 @@ class SessionManager:
         elif kind == "npc" and any(m["kind"] == "npc" and m["role"] == role for m in self.monsters):
             return
         self._monster_id += 1
+        scene = [m["name"] for m in self.party()] + [m["name"] for m in reversed(self.monsters)]
         sighting = {
             "id": self._monster_id, "name": name, "heard": heard, "kind": kind, "role": role,
             "confirmed": False, "image": None, "searching": True,
+            "gone": False, "color": self._paint([*scene, name])[-1],
         }  # fmt: skip
         self.monsters = [sighting, *self.monsters][:12]
         self._publish_monsters()
@@ -734,6 +812,7 @@ class SessionManager:
             clean = name.strip()
             sighting.update(name=clean, role=people.role_of(clean), confirmed=True, image=None)
             self.library.people = [p for p in self.library.people if p != clean] + [clean]
+            self.library.colors[plain(clean)] = sighting["color"]
             self.library.save()
         else:
             monster = self.library.lookup(name)
@@ -1211,7 +1290,8 @@ class SessionManager:
             condition=self._condition_text() if character.dnd5e else "",
             table=[p.label if p.role == "mestre" else f"{p.label}, jogador" for p in self._people],
         )
-        return build_system_prompt(character), build_user_prompt(
+        story = self.store.get_story(character.slug)
+        return build_system_prompt(character, story), build_user_prompt(
             data, character, self.runtime.max_context_chars
         )
 

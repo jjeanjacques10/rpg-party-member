@@ -130,10 +130,15 @@ class MonsterLibrary:
         self.aliases: dict[str, str] = saved.get("aliases", {})  # palavra ouvida -> nome correto
         self.images: dict[str, dict[str, Any]] = saved.get("images", {})
         self.people: list[str] = saved.get("people", [])  # NPCs confirmados pela mesa
+        self.colors: dict[str, int] = saved.get("colors", {})  # nome -> cor na tela
+        self.hidden: list[str] = saved.get("hidden", [])  # tirados do grupo
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        data = {"aliases": self.aliases, "images": self.images, "people": self.people}
+        data = {
+            "aliases": self.aliases, "images": self.images, "people": self.people,
+            "colors": self.colors, "hidden": self.hidden,
+        }  # fmt: skip
         self.path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
     def lookup(self, name: str) -> Monster:

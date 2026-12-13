@@ -42,6 +42,11 @@ nunca da transcrição.
 `people.py` (NPCs) e `monsters.py` (criaturas) comparam as falas com listas locais, sem LLM, e buscam
 uma imagem de uso livre em segundo plano. O grupo vem da ficha e dos participantes. O resultado só vai
 para a tela: nunca para o prompt.
+Saídas e retornos são lidos por padrões de frase (`people.presence`), com correção manual na tela.
+
+A "história até agora" (tabela `story`, uma por personagem) é a exceção: entra no bloco fixo do
+prompt, que é cacheável.
+
 
 ## Regras
 

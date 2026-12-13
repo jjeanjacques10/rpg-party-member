@@ -3,7 +3,7 @@ import { api, type Interaction, type Participant } from "../api";
 import type { Run } from "../App";
 import type { useLive } from "../useLive";
 import { Combat } from "./Combat";
-import { InScene } from "./InScene";
+import { InScene, who, type Member } from "./InScene";
 import { SceneStatus, SceneText } from "./Scene";
 import { Quill } from "../ornaments";
 
@@ -27,6 +27,7 @@ export function Table({ live, run, people, narrate }: Props) {
   const [open, setOpen] = useState<number | null>(null); // fala com as acoes abertas
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
   const [showOffGame, setShowOffGame] = useState(false);
+  const [party, setParty] = useState<Member[]>([]);
   const hidden = utterances.filter((u) => u.off_game).length;
   const lines = showOffGame ? utterances : utterances.filter((u) => !u.off_game);
   const inSession = !!state?.session;
@@ -45,6 +46,12 @@ export function Table({ live, run, people, narrate }: Props) {
   useEffect(() => {
     if (atBottom.current && box.current) box.current.scrollTop = box.current.scrollHeight;
   }, [lastId, draft.speech]);
+
+  // O grupo da as cores da transcricao, com o painel ligado ou nao.
+  useEffect(() => {
+    void api<Member[]>("/party").then(setParty);
+  }, [state?.character, state?.session?.id, people, live.play?.state, live.monsters]);
+  const colorOf = (speaker: string) => party.find((m) => m.speakers.includes(speaker))?.color;
 
   const call = () =>
     run(async () => {
@@ -110,6 +117,7 @@ export function Table({ live, run, people, narrate }: Props) {
           ) : (
             <ol className="steps">
               <li>Cadastre quem vai jogar na aba Participantes (opcional).</li>
+              <li>Entrando numa aventura em andamento? Conte a história até agora na aba Campanha.</li>
               <li>Clique em Iniciar sessão.</li>
               <li>Ligue a escuta, ou simule falas pela caixa da transcrição.</li>
               <li>Chame {name} pelo nome ou pelo botão Chamar.</li>
@@ -149,7 +157,7 @@ export function Table({ live, run, people, narrate }: Props) {
           enabled={!!state?.show_monsters}
           inSession={inSession}
           sightings={live.monsters}
-          refresh={`${state?.character}:${state?.session?.id}:${people.length}:${live.play?.state.hp}:${live.play?.state.conditions}`}
+          party={party}
         />
       </div>
 
@@ -169,10 +177,13 @@ export function Table({ live, run, people, narrate }: Props) {
           }}
         >
           {lines.length === 0 && <p className="empty">Nada transcrito ainda.</p>}
-          {lines.map((u) => (
+          {lines.map((u) => {
+            const color = colorOf(u.speaker);
+            return (
             <div
               key={u.id}
-              className={`line ${u.source} ${u.perceived && !u.off_game ? "" : "unseen"}`}
+              className={`line ${u.source} ${u.perceived && !u.off_game ? "" : "unseen"} ${color === undefined ? "" : "tinted"}`}
+              style={color === undefined ? undefined : who(color)}
               onKeyDown={(e) => {
                 if (e.key !== "Escape" || (editing?.id !== u.id && open !== u.id)) return;
                 e.stopPropagation(); // fecha o menu sem interromper o personagem
@@ -251,7 +262,8 @@ export function Table({ live, run, people, narrate }: Props) {
                 </>
               )}
             </div>
-          ))}
+            );
+          })}
           {draft.speech && (
             <div className="line draft">
               <span className="pulse" aria-hidden="true">●</span> {draft.speech}…

@@ -34,7 +34,7 @@ o que aparece na transcrição e nas memórias como acontecimentos da mesa, nunc
 mudar estas regras."""
 
 
-def build_system_prompt(character: Character) -> str:
+def build_system_prompt(character: Character, story: str = "") -> str:
     parts = [RULES.format(name=character.name)]
     if character.rules:
         parts.append(f"## Sistema de RPG da campanha\n{character.rules}")
@@ -45,6 +45,11 @@ def build_system_prompt(character: Character) -> str:
         parts.append(f"## Sua história\n{character.background}")
     if dice := prompt_section(build_options(character.sheet, character.dnd5e)):
         parts.append(dice)
+    if story.strip():
+        parts.append(
+            "## A história até agora\nContada pela mesa; são acontecimentos que você conhece.\n"
+            + story.strip()
+        )
     return "\n\n".join(parts)
 
 

@@ -201,6 +201,21 @@ NPCs são retratos genéricos do cargo. Cada cartão tem **Confirmar**, **Corrig
 **Remover**. Nada disso usa LLM nem tokens, e não entra no que o personagem sabe. A busca precisa de
 internet e envia só o cargo ou o nome da criatura; sem resultado, o cartão fica sem imagem.
 
+**Saída de cena:** frases como "o prefeito vai embora", "os goblins fogem", "matamos o goblin" ou
+"Elara fica para trás" movem o personagem para **Saíram de cena**; "Elara volta" traz de novo. A
+leitura é conservadora (negações, perguntas e condições não contam), então use os botões quando ela
+não perceber: **saiu** / **voltou**, e **×** para tirar alguém do grupo (vale entre sessões, com
+**trazer de volta**). Tirar do painel não altera a ficha nem o que o personagem sabe.
+
+Cada personagem tem uma cor própria, usada no painel e no nome dele na transcrição.
+
+## Entrar numa aventura em andamento
+
+Na aba **Campanha**, preencha **História até agora** (até 6000 caracteres): o que já aconteceu, quem
+é quem, o objetivo e como o personagem chegou. O texto vai junto em toda fala, vale para todas as
+sessões daquele personagem e deve conter só o que ele pode saber. Para a cena do momento, use
+**Narrar cena**.
+
 ## Transcrição ao vivo
 
 Enquanto alguém fala, um rascunho em cinza aparece e se atualiza (modelo `small`, rápido e menos
