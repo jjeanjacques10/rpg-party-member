@@ -58,9 +58,9 @@ personalidade e memória, discorda quando faz sentido e deixa o mestre decidir o
 ```mermaid
 flowchart LR
     mic([Microfone]) --> vad[Silero VAD] --> stt[Faster-Whisper] --> log[(Transcrição e memória<br>SQLite + FTS5)]
-    stt --> call{Chamou o<br>personagem?}
-    call -- não --> log
-    call -- sim --> ctx[Contexto relevante] --> llm[Claude ou Ollama] --> tts[Kokoro] --> spk([Som])
+    stt --> chamou{"Chamou o<br>personagem?"}
+    chamou -- não --> log
+    chamou -- sim --> ctx[Contexto relevante] --> llm[Claude ou Ollama] --> tts[Kokoro] --> spk([Som])
     log --> ctx
 ```
 
