@@ -5,6 +5,7 @@
 **Um jogador artificial para RPG de mesa presencial.**<br>
 Ele ouve a mesa, lembra da campanha, rola os próprios dados e só fala quando é chamado.
 
+[![CI](https://github.com/jjeanjacques10/rpg-party-member/actions/workflows/ci.yml/badge.svg)](https://github.com/jjeanjacques10/rpg-party-member/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
@@ -170,6 +171,9 @@ uv run --no-sync pyright
 ```bash
 npm --prefix frontend test
 ```
+
+O GitHub Actions roda essas mesmas verificações (e o build da interface) em cada pull request; ele precisa
+ficar verde para o merge.
 
 Para mexer na interface, deixe o backend rodando e use `npm run dev` em `frontend/`. Testes que usam os
 modelos reais são pulados se eles não tiverem sido baixados. Um `uv sync` sem `--extra ...` desinstala

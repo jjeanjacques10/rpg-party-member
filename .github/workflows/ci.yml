@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancela execuções antigas do mesmo branch/PR quando chega um commit novo.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (ruff, pyright, pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # sounddevice precisa do PortAudio para ser importado, mesmo sem microfone.
+      - name: Dependências do sistema
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libportaudio2
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      # O Python vem de .python-version; --frozen garante que o uv.lock está em dia.
+      - name: Instalar dependências
+        run: uv sync --frozen
+
+      - name: Ruff (lint)
+        run: uv run --no-sync ruff check src tests scripts
+
+      - name: Pyright (tipos)
+        run: uv run --no-sync pyright
+
+      # Testes marcados como "integration" precisam dos modelos de áudio e são pulados aqui.
+      - name: Pytest
+        run: uv run --no-sync pytest -q
+
+  frontend:
+    name: Frontend (tsc, testes, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      # "build" roda tsc --noEmit antes do vite build.
+      - name: Tipos e build
+        run: npm run build
+
+  lockfile:
+    name: uv.lock em dia
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv lock --check
