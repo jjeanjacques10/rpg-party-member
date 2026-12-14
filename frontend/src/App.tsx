@@ -8,7 +8,8 @@ import { StatusBand } from "./panels/StatusBand";
 import { Settings } from "./panels/Settings";
 import { Table } from "./panels/Table";
 import { Usage } from "./panels/Usage";
-import { Bubble, Crest } from "./ornaments";
+import { Bubble, Emblem, NAV_ICONS } from "./ornaments";
+import { applyTheme, currentTheme } from "./theme";
 import { useLive } from "./useLive";
 
 const TABS = ["Mesa", "Participantes", "Personagem", "Campanha", "Configuração", "Consumo"] as const;
@@ -28,6 +29,12 @@ export function App() {
   const [summarize, setSummarize] = useState(false);
   const [dismissed, setDismissed] = useState(""); // aviso do servidor que a pessoa ja fechou
   const { state } = live;
+  const [theme, setTheme] = useState(currentTheme);
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    applyTheme(next, true);
+    setTheme(next);
+  };
   const serverError = state?.status.error ?? "";
   useEffect(() => {
     if (!serverError) setDismissed("");
@@ -137,37 +144,34 @@ export function App() {
   const name = state?.character ?? "…";
 
   return (
-    <main>
-      <div className="top">
-        <StatusBand state={state} connected={live.connected} heard={live.heard} />
-        <div aria-live="polite">
-          {state?.hand && (
-            <div className="hand">
-              <Bubble />
-              <span className="hand-text">
-                <strong>{state.character} quer falar</strong> {state.hand}
-              </span>
-              <button className="primary" disabled={recording} onClick={() => run(() => api("/activate", "POST", {}))}>
-                Ouvir <kbd>C</kbd>
+    <div className="app">
+      <nav className="side" aria-label="Seções">
+        <div className="brand">
+          <Emblem />
+          <div>
+            <h1>{name}</h1>
+            <p>jogador artificial</p>
+          </div>
+        </div>
+        <ul className="nav">
+          {TABS.map((tabName) => (
+            <li key={tabName}>
+              <button aria-current={tab === tabName ? "page" : undefined} onClick={() => setTab(tabName)}>
+                {NAV_ICONS[tabName]}
+                <span>{tabName}</span>
               </button>
-              <button onClick={() => run(() => api("/hand/dismiss", "POST"))}>Agora não</button>
-            </div>
-          )}
-        </div>
-      </div>
-      <header className="masthead">
-        <div className="nameplate">
-          <Crest name={name} />
-          <h1>{name}</h1>
-        </div>
-        <nav aria-label="Seções">
-        {TABS.map((tabName) => (
-          <button key={tabName} className={tab === tabName ? "tab active" : "tab"} aria-current={tab === tabName ? "page" : undefined} onClick={() => setTab(tabName)}>
-            {tabName}
-          </button>
-        ))}
-        </nav>
-        <div className="controls">
+            </li>
+          ))}
+        </ul>
+        <button className="quiet theme" onClick={toggleTheme}>
+          {theme === "dark" ? "Tema claro" : "Tema escuro"}
+        </button>
+      </nav>
+
+      <main className="main">
+        <div className="top">
+          <StatusBand state={state} connected={live.connected} heard={live.heard} />
+          <div className="session-controls">
           {!inSession ? (
             <button className="primary" onClick={() => run(() => api("/session/start", "POST"))}>
               Iniciar sessão
@@ -208,43 +212,61 @@ export function App() {
               </details>
             </>
           )}
+          </div>
         </div>
-      </header>
-      {shownError && (
-        <div className={warning ? "notice warning" : "notice"} role={warning ? "status" : "alert"}>
-          <p>
-            <strong>{warning ? "Aviso:" : "Erro:"}</strong> {shownError}
-          </p>
-          <button
-            onClick={() => {
-              setError("");
-              setDismissed(serverError);
-            }}
-          >
-            Fechar
-          </button>
+        <div aria-live="polite">
+          {state?.hand && (
+            <div className="hand">
+              <Bubble />
+              <span className="hand-text">
+                <strong>{state.character} quer falar</strong> {state.hand}
+              </span>
+              <button className="primary" disabled={recording} onClick={() => run(() => api("/activate", "POST", {}))}>
+                Ouvir <kbd>C</kbd>
+              </button>
+              <button onClick={() => run(() => api("/hand/dismiss", "POST"))}>Agora não</button>
+            </div>
+          )}
         </div>
-      )}
-      {tab === "Mesa" && (
-        <Table live={live} run={run} people={people} narrate={narrate} />
-      )}
-      {/* sempre montadas: trocar de aba nao perde a gravacao de voz nem a importacao */}
-      <div hidden={tab !== "Participantes"}>
-        <People state={state} run={run} people={people} reload={loadPeople} />
-      </div>
-      <div hidden={tab !== "Personagem"}>
-        <Character run={run} name={state?.character ?? ""} provider={state?.llm.provider ?? ""} />
-      </div>
-      {tab === "Campanha" && (
-        <Campaign key={state?.session?.id ?? 0} session={state?.session ?? null} run={run} live={live} dictate={dictate} />
-      )}
-      {tab === "Configuração" && <Settings run={run} />}
-      {tab === "Consumo" && <Usage version={live.version} />}
+        {shownError && (
+          <div className={warning ? "notice warning" : "notice"} role={warning ? "status" : "alert"}>
+            <p>
+              <strong>{warning ? "Aviso:" : "Erro:"}</strong> {shownError}
+            </p>
+            <button
+              onClick={() => {
+                setError("");
+                setDismissed(serverError);
+              }}
+            >
+              Fechar
+            </button>
+          </div>
+        )}
+        {tab === "Mesa" && <Table live={live} run={run} people={people} narrate={narrate} />}
+        {/* sempre montadas: trocar de aba nao perde a gravacao de voz nem a importacao */}
+        <div className="view" hidden={tab !== "Participantes"}>
+          <People state={state} run={run} people={people} reload={loadPeople} />
+        </div>
+        <div className="view" hidden={tab !== "Personagem"}>
+          <Character run={run} name={state?.character ?? ""} provider={state?.llm.provider ?? ""} />
+        </div>
+        {(tab === "Campanha" || tab === "Configuração" || tab === "Consumo") && (
+          <div className="view">
+            {tab === "Campanha" && (
+              <Campaign key={state?.session?.id ?? 0} session={state?.session ?? null} run={run} live={live} dictate={dictate} />
+            )}
+            {tab === "Configuração" && <Settings run={run} />}
+            {tab === "Consumo" && <Usage version={live.version} />}
+          </div>
+        )}
+      </main>
+
       <footer className="colophon">
         Transcrição: {LABELS[state?.status.stt ?? "idle"]} · Voz: {LABELS[state?.status.tts ?? "idle"]} · LLM:{" "}
         {state?.llm.model}
       </footer>
       <DiceOverlay batch={live.rolls} />
-    </main>
+    </div>
   );
 }

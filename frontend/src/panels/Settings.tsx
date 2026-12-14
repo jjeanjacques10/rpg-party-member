@@ -98,6 +98,7 @@ export function Settings({ run }: { run: Run }) {
       ["tts_speed", "Velocidade (0.5-2)"],
       ["tts_volume", "Volume (0-2)"],
       ["mute_mic_while_speaking", "Ignorar microfone enquanto fala (evita eco)"],
+      ["wake_chime", "Bipe quando ouvir o nome"],
     ]],
   ];
 

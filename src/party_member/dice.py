@@ -81,6 +81,12 @@ def modifier(score: int) -> int:
     return (score - 10) // 2
 
 
+def leading_int(value, default: int) -> int:
+    """Fichas escrevem "10 (+0)", "45 (6d8 + 12)" ou "+3": vale o primeiro numero."""
+    match = re.match(r"\s*([+-]?\d+)", str(value))
+    return int(match[1]) if match else default
+
+
 def _names(values) -> set[str]:
     return {plain(str(v)) for v in values or []}
 
@@ -92,10 +98,8 @@ def build_options(sheet: dict, dnd: dict) -> dict[str, Option]:
     attributes = {plain(str(k)): v for k, v in (sheet.get("attributes") or {}).items()}
     mods = {}
     for ability in ABILITIES:
-        try:
-            mods[ability] = modifier(int(attributes[plain(ability)]))
-        except (KeyError, ValueError, TypeError):
-            mods[ability] = 0
+        score = leading_int(attributes.get(plain(ability)), 10)
+        mods[ability] = modifier(score)
     bonus = int(dnd.get("bonus_proficiencia", 2))
     saves, skills, expert = (
         _names(dnd.get(k)) for k in ("salvaguardas", "pericias", "especializacao")
@@ -132,7 +136,8 @@ def build_options(sheet: dict, dnd: dict) -> dict[str, Option]:
         extra = int(attack.get("bonus", 0))
         if name:
             options.append(make(f"Ataque com {name}", "ataque", ability, bonus, extra, weapon=name))
-            if attack.get("dano"):
+            hit = re.search(r"\d+d\d+", str(attack.get("dano", "")))  # sem "perfurante" etc.
+            if hit:
                 options.append(
                     make(
                         f"Dano de {name}",
@@ -140,7 +145,7 @@ def build_options(sheet: dict, dnd: dict) -> dict[str, Option]:
                         ability,
                         0,
                         extra,
-                        damage=str(attack["dano"]),
+                        damage=hit[0],
                         weapon=name,
                     )
                 )
@@ -166,8 +171,48 @@ def tidy(speech: str) -> str:
 
 
 _ASKING = re.compile(
-    r"\b(teste|salvaguarda|resistencia|rola|role|rolar|rolem|joga o|jogue|faca|faz um)\b"
+    r"\b(teste|salvaguarda|resistencia|rola|role|rolar|rolem|roda|rode|rodar|joga o|jogue|faca|faz um)\b"
 )
+_ATTACK_ORDER = re.compile(r"\b(ataca|ataque|atacar|atira|atire|atirar|dispara|dispare)\b")
+_DECLARED = re.compile(
+    r"\b(?:vou|quero|vou tentar) (?:\w+ )?(?:atacar|atirar|disparar|golpear)\b|"
+    r"\b(?:ataco|atiro|disparo)\b|\bvou de (?:besta|rapieira|faca|machad\w+|arco|espada)\b"
+)
+# "vou atacar, mas antes..." ou "se ele vier" ainda nao e a acao
+_HOLDING = re.compile(
+    r"\b(nao|se|antes|assim que|depois|quando|espera|peraí|perai|confirmar|talvez)\b"
+)
+
+
+def declared(speech: str) -> bool:
+    """O personagem disse que vai atacar agora."""
+    return any(
+        _DECLARED.search(clause) and not _HOLDING.search(clause)
+        for clause in re.split(r"[.!?;]+", plain(speech))
+    )
+
+
+def declared_use(speech: str, names: list[str]) -> str:
+    """Nome do recurso que o personagem disse que vai usar agora, se houver."""
+    for clause in re.split(r"[.!?;]+", plain(speech)):
+        if _HOLDING.search(clause) or not re.search(r"\b(vou|quero|uso|usar|usando)\b", clause):
+            continue
+        for name in names:
+            if plain(name) in clause:
+                return name
+        if re.search(r"\b(vou|quero) (?:te |lhe )?(curar|cura)\b", clause) and len(names) == 1:
+            return names[0]
+    return ""
+
+
+def weapon_attack(options: dict[str, Option], *texts: str) -> Option | None:
+    """Ataque com a arma citada no texto; sem citar, a primeira da ficha."""
+    attacks = [o for o in options.values() if o.group == "ataque"]
+    for text in map(plain, texts):
+        for option in attacks:
+            if plain(option.weapon).split()[0] in text:
+                return option
+    return attacks[0] if attacks else None
 
 
 def _found(option: Option | None, mode: str) -> tuple[Option, str] | None:
@@ -184,6 +229,8 @@ def requested(text: str, options: dict[str, Option]) -> tuple[Option, str] | Non
             {"desvantagem" if d else "vantagem" for d in re.findall(r"\b(des)?vantagem\b", spoken)}
         )
     )
+    if _ATTACK_ORDER.search(spoken) and re.search(r"\b(rola|role|roda|rode|jog\w+)\b", spoken):
+        return _found(weapon_attack(options, spoken), mode)
     if re.search(r"\biniciativa\b", spoken):
         return _found(options.get("iniciativa"), mode)
     if re.search(r"\bcontra a morte\b", spoken):
@@ -274,13 +321,23 @@ def healing(label: str, expression: str, source: str) -> Option:
     return Option(label, "dano", bonus, damage=match[1], parts=parts)
 
 
-def prompt_section(options: dict[str, Option]) -> str:
+def prompt_section(
+    options: dict[str, Option], resources: list[str] | None = None, attacks: int = 1
+) -> str:
     if not options:
         return ""
     groups: dict[str, list[str]] = {}
     for option in options.values():
         groups.setdefault(option.group, []).append(option.label)
     valid = "; ".join(label for labels in groups.values() for label in labels)
+    extra = f" Você ataca {attacks} vezes por turno: um marcador por ataque." if attacks > 1 else ""
+    use = ""
+    if resources:
+        marks = ", ".join(f"[[usar: {name}]]" for name in resources)
+        use = (
+            f"\n\nPara usar um recurso (curar, por exemplo), termine a fala com o marcador: {marks}. "
+            "O app rola a cura. Não anuncie o que está esgotado."
+        )
     return f"""## Seus dados (regras da 5ª edição)
 Quando a sua ação exigir um dado, ou quando pedirem que você role, termine a fala com um marcador \
 por rolagem, assim: [[rolar: Percepção]]. Acrescente ", vantagem" ou ", desvantagem" se o mestre \
@@ -289,11 +346,10 @@ se deu certo, apenas o que pretende fazer. Espere o mestre.
 
 No seu turno de combate você tem deslocamento e uma ação (Atacar, Disparada, Desengajar, Esquivar, \
 Ajudar, Esconder, Preparar, Procurar ou usar um objeto), além de ação bônus e reação quando uma \
-habilidade sua permitir. Siga suas habilidades (Ataque extra: dois ataques, dois marcadores). Peça o \
-dano somente depois que o mestre disser que o ataque acertou.
+habilidade sua permitir.{extra} Peça o dano somente depois que o mestre disser que o ataque acertou.\
+{use}
 
-Para usar um recurso, escreva [[usar: Retomar Fôlego]], [[usar: Surto de Ação]] ou \
-[[usar: Poção de Cura]]. O app só permite o que o seu estado permitir: não anuncie o que está \
-esgotado. Se estiver inconsciente, não fale.
+Se você disser que vai atacar, procurar ou curar, o marcador vai junto na mesma fala. Se estiver \
+inconsciente, não fale.
 
 Nomes válidos: {valid}."""

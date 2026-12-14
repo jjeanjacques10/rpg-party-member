@@ -8,6 +8,18 @@ from typing import Any
 
 import numpy as np
 
+CHIME_RATE = 22050
+
+
+def chime() -> np.ndarray:
+    """Duas notas curtas: "ouvi, estou pensando"."""
+    notes = []
+    for frequency, seconds in ((660.0, 0.09), (880.0, 0.13)):
+        t = np.arange(int(CHIME_RATE * seconds)) / CHIME_RATE
+        fade = np.minimum(1.0, np.minimum(t, t[::-1]) / 0.012)  # sem estalo
+        notes.append(0.3 * fade * np.sin(2 * np.pi * frequency * t))
+    return np.concatenate(notes).astype(np.float32)
+
 
 class Player:
     def __init__(self, device: str | None = None, stream_factory: Callable[..., Any] | None = None):

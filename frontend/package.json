@@ -10,8 +10,6 @@
   },
   "dependencies": {
     "@3d-dice/dice-box-threejs": "^0.0.12",
-    "@fontsource/alegreya": "5.3.1",
-    "@fontsource/grenze": "5.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

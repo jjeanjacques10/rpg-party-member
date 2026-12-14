@@ -83,6 +83,10 @@ class ToldStory(BaseModel):
     text: str = Field(min_length=10, max_length=20000)
 
 
+class ChronicleText(BaseModel):
+    content: str = Field(min_length=1, max_length=900)
+
+
 class Consent(BaseModel):
     consent: bool = False
 
@@ -311,6 +315,20 @@ def create_app(env: EnvSettings | None = None, manager: SessionManager | None = 
     async def organize(body: ToldStory):
         return await manager.organize_story(body.text)
 
+    @app.get("/api/chronicle")
+    async def chronicle():
+        return manager.chronicle()
+
+    @app.patch("/api/chronicle/{row_id}")
+    async def edit_chronicle(row_id: int, body: ChronicleText):
+        store.update_chronicle(row_id, body.content.strip())
+        return {"ok": True}
+
+    @app.delete("/api/chronicle/{row_id}")
+    async def delete_chronicle(row_id: int):
+        store.delete_chronicle(row_id)
+        return {"ok": True}
+
     @app.get("/api/story")
     async def story():
         return {"text": store.get_story(manager.character.slug)}
@@ -488,6 +506,7 @@ def create_app(env: EnvSettings | None = None, manager: SessionManager | None = 
         return {
             "name": c.name,
             "sheet": c.sheet,
+            "soul": c.soul,
             "personality": c.personality,
             "background": c.background,
             "rules": c.rules,

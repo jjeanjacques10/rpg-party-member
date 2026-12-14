@@ -45,7 +45,10 @@ export function describe(state: State | null, connected: boolean, heard: string)
     const loading = status.stt === "loading" ? "Carregando a transcrição…" : `Diga “${character}” para chamar.`;
     return make("listening", "●", "Ouvindo", loading);
   }
-  if (status.mic === "paused") return make("paused", "⏸", "Escuta pausada");
+  if (status.mic === "paused") {
+    const saving = status.campaign === "saving" ? "Guardando as novidades na campanha…" : "";
+    return make("paused", "⏸", "Escuta pausada", saving || (status.campaign === "saved" ? "Campanha atualizada." : ""));
+  }
   return make("off", "○", "Escuta desligada", "Clique em Ligar escuta.");
 }
 

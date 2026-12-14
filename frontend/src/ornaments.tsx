@@ -9,11 +9,11 @@ const Svg = ({ children, className = "icon" }: { children: ReactNode; className?
 );
 
 const SYMBOLS: Record<Kind, ReactNode> = {
-  // ondas chegando: ouvindo
+  // microfone aberto: ouvindo
   listening: (
     <>
-      <circle cx="7" cy="12" r="2.6" className="solid" />
-      <path d="M11.5 7.5a6.5 6.5 0 0 1 0 9M15 4.5a11 11 0 0 1 0 15" />
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21M8.500 21h7" />
     </>
   ),
   // balao de fala
@@ -65,26 +65,18 @@ const SYMBOLS: Record<Kind, ReactNode> = {
   offline: <path d="M9 15l-2 2a3 3 0 0 1-4-4l3-3a3 3 0 0 1 4 0M15 9l2-2a3 3 0 0 1 4 4l-3 3a3 3 0 0 1-4 0M9 3v3M3 9h3M15 21v-3M21 15h-3" />,
 };
 
-// Borda irregular de um lacre de cera.
-const WAX = (() => {
-  const points = Array.from({ length: 120 }, (_, i) => {
-    const a = (i / 120) * Math.PI * 2;
-    const r = 30 + 1.7 * Math.sin(a * 11) + 0.9 * Math.sin(a * 4 + 1);
-    return `${(32 + r * Math.cos(a)).toFixed(2)} ${(32 + r * Math.sin(a)).toFixed(2)}`;
-  });
-  return `M${points.join("L")}Z`;
-})();
+/** Simbolo do estado atual, dentro do circulo da faixa. */
+export const StateIcon = ({ kind }: { kind: Kind }) => <Svg>{SYMBOLS[kind]}</Svg>;
 
-/** Lacre de cera com o simbolo do estado atual. */
-export function Seal({ kind }: { kind: Kind }) {
+/** Emblema do app: rosa dos ventos sobre ondas. */
+export function Emblem() {
   return (
-    <span className="seal" aria-hidden="true">
-      <svg viewBox="-1 -1 66 66" className="seal-wax" focusable="false">
-        <path d={WAX} />
-        <circle cx="32" cy="32" r="22" />
-      </svg>
-      <Svg className="seal-symbol">{SYMBOLS[kind]}</Svg>
-    </span>
+    <svg className="emblem" viewBox="0 0 44 48" aria-hidden="true" focusable="false">
+      <path className="emblem-field" d="M22 1.5 41 8v17c0 11-8 18-19 21.5C11 43 3 36 3 25V8z" />
+      <path className="emblem-star" d="M22 7l2.800 9.200L34 19l-9.200 2.800L22 31l-2.800-9.200L10 19l9.200-2.800z" />
+      <circle className="emblem-field" cx="22" cy="19" r="2.400" />
+      <path className="emblem-wave" d="M9 32q3.300-3.400 6.500 0t6.500 0 6.500 0 6.500 0M13 38q3-3 6 0t6 0 6 0" />
+    </svg>
   );
 }
 
@@ -103,3 +95,16 @@ export const Bubble = () => <Svg>{SYMBOLS.speaking}</Svg>;
 export const Quill = () => <Svg><path d="M20 3C12 4 7 9 6 18c6 0 8-2 9-5h-3l5-2c2-2 3-5 3-8zM4 21 13 9" /></Svg>;
 export const Heart = () => <Svg><path d="M12 20C6 16 3 12.500 3 8.800A4.600 4.600 0 0 1 12 7a4.600 4.600 0 0 1 9 1.800C21 12.500 18 16 12 20z" /></Svg>;
 export const Shield = () => <Svg><path d="M12 3l8 3v6c0 4.500-3 7.500-8 9-5-1.500-8-4.500-8-9V6z" /></Svg>;
+export const D20 = () => <Svg>{SYMBOLS.thinking}</Svg>;
+export const Eye = () => <Svg><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z" /><circle cx="12" cy="12" r="3" /></Svg>;
+export const Stop = () => <Svg><rect x="6" y="6" width="12" height="12" rx="2" /></Svg>;
+
+/** Icones da navegacao, um por aba. */
+export const NAV_ICONS: Record<string, ReactNode> = {
+  Mesa: <Svg>{SYMBOLS.speaking}</Svg>,
+  Participantes: <Svg><circle cx="9" cy="8" r="3.200" /><path d="M3 20c0-3.500 2.700-6 6-6s6 2.500 6 6M16 5a3.200 3.200 0 0 1 0 6.200M17.500 14.500c2.200.600 3.500 2.700 3.500 5.500" /></Svg>,
+  Personagem: <Svg><rect x="4" y="3" width="16" height="18" rx="2.500" /><circle cx="12" cy="9.500" r="2.500" /><path d="M8 17c0-2.200 1.800-3.500 4-3.500s4 1.300 4 3.500" /></Svg>,
+  Campanha: <Svg><path d="M12 6C9.500 4.500 6.500 4.500 3 5.500V19c3.500-1 6.500-1 9 .500 2.500-1.500 5.500-1.500 9-.500V5.500c-3.500-1-6.500-1-9 .500zM12 6v13.500" /></Svg>,
+  Configuração: <Svg><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.200" /><circle cx="9" cy="17" r="2.200" /></Svg>,
+  Consumo: <Svg><path d="M4 18a8.500 8.500 0 1 1 16 0M12 15l4-5" /><circle cx="12" cy="15" r="1.500" /></Svg>,
+};

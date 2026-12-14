@@ -12,3 +12,7 @@ frontend/dist/
 # Local: configuracao do editor e notas de trabalho
 .claude/
 docs/UX_REVIEW.md
+
+# personagens de quem usa o app ficam só na máquina; o exemplo Thorin vai no repositório
+characters/*
+!characters/thorin/

@@ -203,7 +203,7 @@ async def test_rules_bind_the_ai_reply(manager, provider, store):
     state = manager.play_state()[1]
     assert state.hp > 5 and not state.bonus and state.action == 0
     answer = store.list_interactions(manager.session_id)[0].answer
-    assert "Já usei meus ataques neste turno." in answer and "[[" not in answer
+    assert "Já usei meus ataques neste turno" in answer and "[[" not in answer
     rolls = [u for u in store.recent_utterances(manager.session_id, 20) if u.source == "dice"]
     assert len([u for u in rolls if "Ataque" in u.content]) == 2  # Ataque Extra, nao tres
     assert "Pontos de vida: 5 de 45" in provider.calls[-1][1]

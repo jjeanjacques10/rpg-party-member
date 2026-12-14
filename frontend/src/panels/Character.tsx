@@ -9,6 +9,7 @@ import { ImportSheet } from "./ImportSheet";
 type Sheet = {
   name: string;
   sheet: Record<string, unknown>;
+  soul: string;
   personality: string;
   background: string;
   rules: string;
@@ -120,6 +121,12 @@ export function Character({ run, name, provider }: { run: Run; name: string; pro
       </section>
 
       <div className="sheet-body">
+        {data.soul && (
+          <section>
+            <h2>Alma</h2>
+            <Prose source={data.soul} />
+          </section>
+        )}
         {sections.map(([key, value]) => (
           <section key={key}>
             <h2>{label(key)}</h2>

@@ -33,7 +33,7 @@ class FakeProvider(LLMProvider):
 
 @pytest.fixture
 def env(tmp_path):
-    shutil.copytree(ROOT / "characters", tmp_path / "characters")
+    shutil.copytree(ROOT / "tests" / "fixtures" / "characters", tmp_path / "characters")
     return EnvSettings(
         _env_file=None,  # type: ignore[call-arg]
         data_dir=tmp_path / "data",

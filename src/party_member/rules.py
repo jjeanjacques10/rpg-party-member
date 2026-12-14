@@ -12,6 +12,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from .activation import plain
+from .dice import ABILITIES, SKILLS, leading_int
 
 # condicao -> efeitos nas rolagens do proprio personagem
 CONDITIONS: dict[str, dict[str, Any]] = {
@@ -49,6 +50,40 @@ class Profile:
     hit_die: int
     constitution: int  # modificador
     potions: int
+    extras: dict[str, dict[str, Any]] = field(default_factory=dict)  # recursos da ficha
+
+
+def sheet_resources(abilities: list) -> dict[str, dict[str, Any]]:
+    """ "Nome (3 por descanso longo): como ação, ... recupera 1d8 + 2 PV"."""
+    found: dict[str, dict[str, Any]] = {}
+    for line in map(str, abilities):
+        match = re.match(
+            r"\s*([^(:]+?)\s*\((\d+) (?:vez(?:es)? )?por descanso (curto|longo)\)", line
+        )
+        if not match:
+            continue
+        name, text = match[1], plain(line)
+        heal = re.search(r"recupera (\d+d\d+(?:\s*\+\s*\d+)?)", text)
+        cost = re.search(r"como (acao bonus|acao)", text)
+        found[re.sub(r"\W+", "_", plain(name)).strip("_")[:40]] = {
+            "nome": name,
+            "usos": int(match[2]),
+            "descanso": match[3],
+            "custo": {"acao bonus": "bonus", "acao": "acao"}.get(cost[1], "") if cost else "",
+            "cura": heal[1].replace(" ", "") if heal else "",
+            "aliado": bool(re.search(r"\b(criatura|aliado|alguem)\b", text)),
+        }
+    return found
+
+
+def info(who: Profile, key: str) -> dict[str, Any]:
+    return RESOURCES.get(key) or who.extras[key]
+
+
+def uses(who: Profile, key: str) -> int:
+    if key == "pocao_de_cura":
+        return who.potions
+    return who.extras[key]["usos"] if key in who.extras else 1
 
 
 def proficiency_for(level: int) -> int:
@@ -60,7 +95,11 @@ def profile(sheet: dict, dnd: dict) -> Profile:
     combat = {plain(str(k)): v for k, v in (sheet.get("combat") or {}).items()}
     abilities = plain(" ".join(map(str, sheet.get("abilities") or [])))
     inventory = [plain(str(item)) for item in sheet.get("inventory") or []]
-    level = _int(sheet.get("level") or sheet.get("nivel"), 1)
+    keys = {plain(str(k)): v for k, v in sheet.items()}
+    level = leading_int(keys.get("level") or keys.get("nivel"), 1)
+    hit_points = next(
+        (v for k, v in combat.items() if k in ("pv", "hp") or re.match(r"pontos.de.vida", k)), None
+    )
     detected = []
     if "segundo folego" in abilities or "retomar folego" in abilities:
         detected.append("retomar_folego")
@@ -76,26 +115,21 @@ def profile(sheet: dict, dnd: dict) -> Profile:
     resistances = dnd.get("resistencias")
     if resistances is None:
         resistances = ["veneno"] if "resistencia ana" in abilities else []
+    extras = sheet_resources(sheet.get("abilities") or [])
     return Profile(
+        extras=extras,
         level=level,
-        max_hp=_int(combat.get("pontos_de_vida"), 1),
-        proficiency=_int(dnd.get("bonus_proficiencia"), proficiency_for(level)),
-        attacks_per_action=_int(
+        max_hp=leading_int(hit_points, 1),
+        proficiency=leading_int(dnd.get("bonus_proficiencia"), proficiency_for(level)),
+        attacks_per_action=leading_int(
             dnd.get("ataques_por_acao"), 2 if "ataque extra" in abilities else 1
         ),
-        resources=tuple(dnd.get("recursos") or detected),
+        resources=tuple(dict.fromkeys([*(dnd.get("recursos") or detected), *extras])),
         resistances=tuple(plain(r) for r in resistances),
-        hit_die=_int(dnd.get("dado_de_vida"), 8),
-        constitution=(_int(attributes.get("constituicao"), 10) - 10) // 2,
+        hit_die=leading_int(dnd.get("dado_de_vida"), 8),
+        constitution=(leading_int(attributes.get("constituicao"), 10) - 10) // 2,
         potions=potions,
     )
-
-
-def _int(value: Any, default: int) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 
 @dataclass
@@ -114,6 +148,8 @@ class State:
     bonus: bool = True
     reaction: bool = True
     attacks_left: int = 0
+    granted: int = 0  # ataques a mais autorizados pelo mestre neste turno
+    house_actions: int = 0  # regra da mesa: acoes por turno (vale ate restaurar a ficha)
 
     @classmethod
     def new(cls, who: Profile) -> State:
@@ -143,57 +179,68 @@ def can_act(state: State) -> str:
 
 
 def start_turn(state: State, who: Profile) -> None:
-    state.in_combat, state.action, state.bonus, state.reaction = True, 1, True, True
-    state.attacks_left = 0
+    state.in_combat, state.bonus, state.reaction = True, True, True
+    state.action = max(1, state.house_actions)
+    state.attacks_left = state.granted = 0
 
 
 def end_combat(state: State) -> None:
-    state.in_combat, state.action, state.bonus, state.reaction, state.attacks_left = (
-        False,
-        1,
-        True,
-        True,
-        0,
-    )
+    state.granted = state.attacks_left = 0
+    state.in_combat, state.bonus, state.reaction = False, True, True
+    state.action = max(1, state.house_actions)
+
+
+def attacks_available(state: State, who: Profile) -> int:
+    return state.attacks_left + state.action * who.attacks_per_action + state.granted
 
 
 def spend_attack(state: State, who: Profile) -> None:
-    """Uma Acao de Atacar vale `attacks_per_action` ataques; fora de combate nao ha limite."""
-    if reason := can_act(state):
-        raise RuleError(f"Não posso atacar: {reason}.")
-    if not state.in_combat:
+    """Uma Acao de Atacar vale `attacks_per_action` ataques; fora de combate nao ha limite.
+    O que o mestre autorizou passa por cima das regras (menos da morte)."""
+    reason = can_act(state)
+    if not reason and not state.in_combat:
         return
-    if state.attacks_left == 0:
-        if state.action == 0:
-            raise RuleError("Já usei meus ataques neste turno.")
-        state.action -= 1
-        state.attacks_left = who.attacks_per_action
-    state.attacks_left -= 1
+    if not reason and (state.attacks_left or state.action):
+        if state.attacks_left == 0:
+            state.action -= 1
+            state.attacks_left = who.attacks_per_action
+        state.attacks_left -= 1
+        return
+    if state.granted and not state.dead:
+        state.granted -= 1
+        return
+    if reason:
+        raise RuleError(f"Não posso atacar: {reason}.")
+    raise RuleError("Já usei meus ataques neste turno; só se o mestre deixar.")
 
 
 def use_resource(state: State, who: Profile, key: str) -> str:
     """Consome o recurso e devolve a rolagem de cura, se houver (ex.: "1d10+5")."""
-    if key not in who.resources:
+    if key not in who.resources or (key not in RESOURCES and key not in who.extras):
         raise RuleError("Não tenho esse recurso.")
-    info = RESOURCES[key]
+    data = info(who, key)
     if reason := can_act(state):
-        raise RuleError(f"Não posso usar {info['nome']}: {reason}.")
-    limit = who.potions if key == "pocao_de_cura" else 1
-    if state.used.get(key, 0) >= limit:
+        raise RuleError(f"Não posso usar {data['nome']}: {reason}.")
+    if state.used.get(key, 0) >= uses(who, key):
         again = "" if key == "pocao_de_cura" else " Preciso de um descanso."
-        raise RuleError(f"Não tenho mais {info['nome']}.{again}")
-    if state.in_combat and info["custo"] == "bonus":
+        raise RuleError(f"Não tenho mais {data['nome']}.{again}")
+    if state.in_combat and data["custo"] == "bonus":
         if not state.bonus:
             raise RuleError("Já usei minha ação bônus neste turno.")
         state.bonus = False
-    if state.in_combat and info["custo"] == "acao":
-        if state.action == 0:
-            raise RuleError("Já usei minha ação neste turno.")
-        state.action -= 1
+    if state.in_combat and data["custo"] == "acao":
+        if state.action:
+            state.action -= 1
+        elif state.granted:  # o mestre deixou
+            state.granted -= 1
+        else:
+            raise RuleError("Já usei minha ação neste turno; só se o mestre deixar.")
     state.used[key] = state.used.get(key, 0) + 1
     if key == "surto_de_acao":
         state.action += 1
         return ""
+    if key in who.extras:
+        return who.extras[key]["cura"]
     return f"1d10+{who.level}" if key == "retomar_folego" else "2d4+2"
 
 
@@ -270,7 +317,7 @@ def rest(state: State, who: Profile, kind: str) -> str:
         raise RuleError("Um personagem morto não descansa.")
     end_combat(state)
     for key in list(state.used):
-        recharge = RESOURCES.get(key, {}).get("descanso")
+        recharge = (RESOURCES.get(key) or who.extras.get(key, {})).get("descanso")
         if recharge == "curto" or (kind == "longo" and recharge):
             del state.used[key]
     if kind == "curto":
@@ -328,11 +375,18 @@ def summary(state: State, who: Profile) -> str:
     if state.conditions:
         lines.append("Condições: " + ", ".join(state.conditions))
     for key in who.resources:
-        total = who.potions if key == "pocao_de_cura" else 1
+        if key not in RESOURCES and key not in who.extras:
+            continue
+        total = uses(who, key)
         left = total - state.used.get(key, 0)
-        lines.append(f"{RESOURCES[key]['nome']}: {'disponível' if left > 0 else 'esgotado'}")
+        status = f"{left} de {total}" if total > 1 else "disponível"
+        lines.append(f"{info(who, key)['nome']}: {status if left > 0 else 'esgotado'}")
+    if state.granted:
+        lines.append(
+            f"O mestre autorizou {state.granted} ataque a mais agora: faça, sem pedir confirmação."
+        )
     if state.in_combat:
-        attacks = state.attacks_left or (who.attacks_per_action if state.action else 0)
+        attacks = attacks_available(state, who)
         lines.append(
             f"Em combate, neste turno: ações {state.action}, ação bônus {'sim' if state.bonus else 'não'}, "
             f"reação {'sim' if state.reaction else 'não'}, ataques restantes {attacks}"
@@ -367,13 +421,13 @@ def parse_event(text: str, names: list[str]) -> dict[str, Any] | None:
         rf"\b(toma|sofre|leva|recebe|tomou|sofreu|levou)\b\D{{0,20}}?\b{_AMOUNT}\b(?: pontos?)?(?: de)? dano(?: de (\w+))?",
         spoken,
     ):
-        value = _NUMBERS.get(match[2], 0) or _int(match[2], 0)
+        value = _NUMBERS.get(match[2], 0) or leading_int(match[2], 0)
         return {"action": "damage", "value": value, "name": match[3] or ""} if value else None
     if match := re.search(
         rf"\b(recupera|recuperou|cura|curou|ganha)\b\D{{0,20}}?\b{_AMOUNT}\b(?: pontos?)? (?:de )?(?:vida)",
         spoken,
     ):
-        value = _NUMBERS.get(match[2], 0) or _int(match[2], 0)
+        value = _NUMBERS.get(match[2], 0) or leading_int(match[2], 0)
         return {"action": "heal", "value": value} if value else None
     words = "|".join(_CONDITION_WORDS)
     if match := re.search(
@@ -388,16 +442,135 @@ def parse_event(text: str, names: list[str]) -> dict[str, Any] | None:
     return None
 
 
-def announces_turn(text: str) -> bool:
-    """O mestre passando o turno ("e a sua vez", "vez do Thorin", "agora e o Thorin")."""
+# --- o que o mestre autoriza, mesmo contra as regras ----------------------------------------------
+_EXTRA = (
+    r"\bpode (?:atacar|dar|fazer|tentar|tacar|jogar|mandar|agir|rolar) "
+    r"(?:mais (?:um|uma)\b|de novo\b|outra vez\b|novamente\b)",
+    r"\bpode mais (?:um|uma)\b",
+    r"\bmais um ataque\b|\bmais uma acao\b(?! bonus)",
+    r"\b(?:tem|ganha|ganhou|vale|com) (?:direito a )?(?:mais )?(?:um |uma )?"
+    r"(?:ataque|acao) (?:extra|adicional|a mais)\b",
+)
+_ALLOW = (  # so faz diferenca se o personagem estiver travado
+    r"\bpode atacar\b",
+    r"\b(?:ta|esta|foi) (?:autorizad|liberad|permitid)[oa]\b",
+    r"\b(?:o mestre|eu|a gente) (?:autorizou|autorizo|deixou|deixo|liberou|libero|permitiu|permito)\b",
+)
+_PER_TURN = (
+    r"\b(?:tem|ganha|vai ter) (duas|dois|2|tres|3) (?:acoes|ataques) (?:no|por) (?:seu )?turno\b"
+)
+
+
+def parse_permission(text: str, names: list[str], others: list[str]) -> dict[str, Any] | None:
+    """Autorizacao dita na mesa. Se citar so outra pessoa do grupo, nao e com o personagem."""
     spoken = plain(text)
-    if re.search(r"\b(depois|proxima|quando|foi|era|se|antes)\b", spoken):
-        return False
-    return bool(re.search(r"\b(sua vez|seu turno|vez d[oea]|turno d[oea]|agora e o)\b", spoken))
+
+    def mentions(who: list[str]) -> bool:
+        return any(re.search(rf"\b{re.escape(plain(n))}\b", spoken) for n in who if n)
+
+    if not mentions(names) and mentions(others):
+        return None
+    found: dict[str, Any] = {}
+    for sentence in re.findall(r"[^.!?;]+[.!?;]?", text):
+        clause = " ".join(re.findall(r"\w+", plain(sentence)))
+        refused = re.search(r"\bnao (?:pode|vai|tem|ta|esta|autoriz|deix|liber|permit)", clause)
+        if sentence.endswith("?") or refused or re.match(r"(se|sera que)\b", clause):
+            continue
+        if match := re.search(_PER_TURN, clause):
+            found["per_turn"] = 3 if match[1] in ("tres", "3") else 2
+        if re.search(r"\b(?:mais uma acao bonus|acao bonus (?:extra|a mais|de novo))\b", clause):
+            found["bonus"] = True
+        if any(re.search(p, clause) for p in _EXTRA):
+            found["attack"] = "extra"
+        elif any(re.search(p, clause) for p in _ALLOW):
+            found.setdefault("attack", "allow")
+    return found or None
+
+
+def grant(state: State, who: Profile, permission: dict[str, Any]) -> str:
+    """Aplica a autorizacao. Devolve o que mudou (vazio se nada precisava mudar)."""
+    changes = []
+    if (number := permission.get("per_turn")) and number != state.house_actions:
+        used = max(1, state.house_actions) - state.action  # o que ja foi gasto neste turno
+        state.house_actions = number
+        state.action = max(0, number - max(0, used))
+        changes.append(f"{number} ações por turno")
+    if state.in_combat:
+        blocked = bool(can_act(state)) or not (state.attacks_left or state.action)
+        wanted = permission.get("attack") == "extra" and "per_turn" not in permission
+        wanted = wanted or (blocked and (permission.get("attack") or permission.get("per_turn")))
+        if wanted and not state.granted:  # repetir a frase nao acumula
+            state.granted = 1
+            changes.append("mais um ataque")
+        if permission.get("bonus") and not state.bonus:
+            state.bonus = True
+            changes.append("mais uma ação bônus")
+    return "O mestre liberou: " + " e ".join(changes) + "." if changes else ""
+
+
+def announces_turn(text: str, names: list[str] | None = None) -> bool:
+    """O mestre passando o turno ("e a sua vez", "vez do Thorin", "e voce agora")."""
+    who = "|".join(re.escape(plain(n)) for n in names or [] if n)
+    cue = r"sua vez|seu turno|vez d[oea]|turno d[oea]|agora e o|e voce agora|agora e voce"
+    if who:
+        cue += rf"|agora e a (?:{who})"
+    for sentence in re.findall(
+        r"[^.!?;]+[.!?;]?", text
+    ):  # "depois e ele" nao anula a frase ao lado
+        spoken = plain(sentence)
+        if re.search(r"\b(depois|proxima|quando|foi|era|se|antes)\b", spoken):
+            continue
+        if re.search(rf"\b(?:{cue})\b", spoken):
+            return True
+    return False
+
+
+def parse_check(text: str, names: list[str], others: list[str]) -> dict[str, Any] | None:
+    """Teste ou salvaguarda que o mestre pede: vira um botao para o personagem rolar."""
+    spoken = plain(text)
+
+    def mentions(who: list[str]) -> bool:
+        return any(re.search(rf"\b{re.escape(plain(n))}\b", spoken) for n in who if n)
+
+    named = mentions(names)
+    if not named and mentions(others):
+        return None
+    keys = {plain(a): a for a in ABILITIES} | {plain(k): k for k in SKILLS}
+    words = "|".join(sorted(keys, key=len, reverse=True))
+    found = None
+    for sentence in re.findall(r"[^.!?;]+[.!?;]?", spoken):
+        match = re.search(
+            rf"\b(teste|salvaguarda|resistencia)\b(?: de resistencia)? (?:de |da )?({words})\b",
+            sentence,
+        )
+        if not match or re.search(r"\b(eu|vou|fiz|fez|passei|passou|falhei|falhou)\b", sentence):
+            continue
+        asked = re.search(
+            r"\b(voce|voces|todos|todo mundo|galera|rola|role|rolem|faca|facam)\b", sentence
+        )
+        if named or asked:
+            found = match
+    if found is None:
+        return None
+    ability = keys[found[2]]
+    # "teste de Constituição" na mesa e, na pratica, sempre uma salvaguarda (sopro, veneno)
+    resisting = (
+        ability == "constituição"
+        or found[1] != "teste"
+        or re.search(r"\b(para nao|pra nao|contra|evitar|resistir|dano|veneno)\b", spoken)
+    )
+    if ability in ABILITIES:
+        label = f"{'Salvaguarda' if resisting else 'Teste'} de {ability.capitalize()}"
+    else:
+        label = ability.capitalize()
+    difficulty = re.search(r"\b(?:nivel|cd|dificuldade|tirar) (\d{1,2})\b", spoken)
+    return {"action": "roll", "name": label, "value": int(difficulty[1]) if difficulty else 0}
 
 
 def describe_event(event: dict[str, Any]) -> str:
     action, value, name = event["action"], event.get("value", 0), event.get("name", "")
+    if action == "roll":
+        return f"Rolar {name}" + (f" (CD {value})" if value else "")
     if action == "damage":
         return f"Sofrer {value} de dano" + (f" de {name}" if name else "")
     if action == "heal":

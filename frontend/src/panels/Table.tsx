@@ -5,7 +5,13 @@ import type { useLive } from "../useLive";
 import { Combat } from "./Combat";
 import { InScene, who, type Member } from "./InScene";
 import { SceneStatus, SceneText } from "./Scene";
-import { Quill } from "../ornaments";
+import { D20, Emblem, Eye, Quill, Stop } from "../ornaments";
+
+const SEGMENTS = [
+  ["conversa", "Conversa"],
+  ["combate", "Combate"],
+  ["cena", "Cena"],
+] as const;
 
 type Props = {
   live: ReturnType<typeof useLive>;
@@ -28,6 +34,7 @@ export function Table({ live, run, people, narrate }: Props) {
   const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
   const [showOffGame, setShowOffGame] = useState(false);
   const [party, setParty] = useState<Member[]>([]);
+  const [seg, setSeg] = useState<(typeof SEGMENTS)[number][0]>("conversa"); // so em janela estreita
   const hidden = utterances.filter((u) => u.off_game).length;
   const lines = showOffGame ? utterances : utterances.filter((u) => !u.off_game);
   const inSession = !!state?.session;
@@ -79,36 +86,21 @@ export function Table({ live, run, people, narrate }: Props) {
   const older = latest ? answers.slice(1) : answers;
 
   return (
-    <div className="mesa">
-      <div className="mesa-main">
+    <div className="board" data-seg={seg}>
+      <div className="col-talk">
         <section className="answer" aria-labelledby="answer-title">
-          <h2 id="answer-title">{name} responde</h2>
-          <div className="call-row">
-            <button className="primary call" disabled={!inSession || busy || recording} onClick={call}>
-              Chamar <kbd>C</kbd>
-            </button>
-            <button
-              className={narrating ? "stop narrate" : "strong narrate"}
-              disabled={!inSession || state?.status.scene === "transcribing"}
-              onClick={narrate}
-            >
-              <Quill />
-              {narrating ? "Usar cena" : "Narrar cena"} <kbd>N</kbd>
-            </button>
-            <button disabled={!inSession || !interruptible} onClick={() => run(() => api("/cancel", "POST"))}>
-              Interromper <kbd>Esc</kbd>
-            </button>
-          </div>
+          <header>
+            <Emblem />
+            <h2 id="answer-title">{name}</h2>
+            <span className="role">última fala</span>
+            {latest && <span className="time">{meta(latest)}</span>}
+          </header>
 
-          <SceneStatus state={state} draft={live.draft.scene} />
           {thinking && <p className="thinking-note">{name} está pensando numa nova resposta…</p>}
           {latest ? (
             <figure className={thinking ? "latest stale" : "latest"} aria-live="polite">
               <blockquote key={latest.id}>{latest.answer}</blockquote>
-              <figcaption>
-                {latest.question && <span>Pergunta: “{latest.question}”</span>}
-                <span>{meta(latest)}</span>
-              </figcaption>
+              {latest.question && <figcaption>Pergunta: “{latest.question}”</figcaption>}
             </figure>
           ) : inSession ? (
             !thinking && <p className="empty">
@@ -124,19 +116,6 @@ export function Table({ live, run, people, narrate }: Props) {
             </ol>
           )}
 
-          <form onSubmit={(e) => { e.preventDefault(); void call(); }}>
-            <input
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              aria-label="Pergunta digitada direto ao personagem"
-              placeholder="Pergunta digitada direto ao personagem"
-              disabled={!inSession}
-            />
-            <button disabled={!inSession || busy || recording || !question.trim()}>Perguntar</button>
-          </form>
-
-          <SceneText state={state} run={run} />
-
           {older.length > 0 && (
             <details className="older">
               <summary>Respostas anteriores ({older.length})</summary>
@@ -151,23 +130,78 @@ export function Table({ live, run, people, narrate }: Props) {
             </details>
           )}
         </section>
-        <Combat run={run} view={live.play} character={name} sessionId={state?.session?.id ?? null} />
-        <InScene
-          run={run}
-          enabled={!!state?.show_monsters}
-          inSession={inSession}
-          sightings={live.monsters}
-          party={party}
-        />
+
+        <div className="talk-actions">
+          <div className="act-row">
+            <button className="primary call" disabled={!inSession || busy || recording} onClick={call}>
+              Chamar <kbd>C</kbd>
+            </button>
+            <button
+              className={narrating ? "stop" : ""}
+              disabled={!inSession || state?.status.scene === "transcribing"}
+              onClick={narrate}
+            >
+              <Quill />
+              {narrating ? "Usar cena" : "Narrar cena"} <kbd>N</kbd>
+            </button>
+            <button
+              className={busy ? "halt" : ""}
+              disabled={!inSession || !interruptible}
+              onClick={() => run(() => api("/cancel", "POST"))}
+            >
+              <Stop />
+              Interromper <kbd>Esc</kbd>
+            </button>
+          </div>
+          <SceneStatus state={state} draft={live.draft.scene} />
+          <form onSubmit={(e) => { e.preventDefault(); void call(); }}>
+            <input
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              aria-label="Pergunta digitada direto ao personagem"
+              placeholder="Pergunta direta ao personagem"
+              disabled={!inSession}
+            />
+            <button disabled={!inSession || busy || recording || !question.trim()}>Perguntar</button>
+          </form>
+        </div>
+
+        <div className="seg" role="group" aria-label="O que mostrar">
+          {SEGMENTS.map(([key, label]) => (
+            <button key={key} aria-pressed={seg === key} onClick={() => setSeg(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="pair">
+          <Combat run={run} view={live.play} character={name} sessionId={state?.session?.id ?? null} />
+          <div className="scene-col">
+            <InScene
+              run={run}
+              enabled={!!state?.show_monsters}
+              inSession={inSession}
+              sightings={live.monsters}
+              party={party}
+            />
+            {inSession && (
+              <section className="seeing">
+                <SceneText state={state} run={run} />
+              </section>
+            )}
+          </div>
+        </div>
       </div>
 
       <section className="log" aria-labelledby="log-title">
-        <h2 id="log-title">Transcrição</h2>
-        {hidden > 0 && (
-          <button className="quiet offgame-toggle" aria-pressed={showOffGame} onClick={() => setShowOffGame(!showOffGame)}>
-            {showOffGame ? "ocultar" : "mostrar"} {hidden} fora do jogo
-          </button>
-        )}
+        <header>
+          <h2 id="log-title">Transcrição</h2>
+          {hidden > 0 && (
+            <button className="quiet" aria-pressed={showOffGame} onClick={() => setShowOffGame(!showOffGame)}>
+              {showOffGame ? "ocultar" : "mostrar"} {hidden} fora do jogo
+            </button>
+          )}
+        </header>
         <div
           className="scroll"
           ref={box}
@@ -191,7 +225,11 @@ export function Table({ live, run, people, narrate }: Props) {
                 else setOpen(null);
               }}
             >
-              <strong>{u.source === "dice" ? "🎲" : `${u.speaker}:`}</strong>{" "}
+              <span className="av" aria-hidden="true">
+                {u.source === "dice" ? <D20 /> : u.source === "scene" ? <Eye /> : u.speaker === "Mesa" ? "?" : u.speaker.slice(0, 1)}
+              </span>
+              <div className="said">
+              <strong>{u.source === "dice" ? "Dado" : u.speaker}</strong>
               {editing?.id === u.id ? (
                 <form onSubmit={(e) => { e.preventDefault(); void correct(); }}>
                   <input
@@ -261,12 +299,17 @@ export function Table({ live, run, people, narrate }: Props) {
                   )}
                 </>
               )}
+              </div>
             </div>
             );
           })}
           {draft.speech && (
             <div className="line draft">
-              <span className="pulse" aria-hidden="true">●</span> {draft.speech}…
+              <span className="av" aria-hidden="true">…</span>
+              <div className="said">
+                <strong>Ouvindo agora</strong>
+                <span>{draft.speech}…</span>
+              </div>
             </div>
           )}
         </div>

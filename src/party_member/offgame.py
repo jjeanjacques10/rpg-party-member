@@ -44,6 +44,17 @@ _GAME_WORDS = re.compile(
 )
 
 
+# Frases que o Whisper inventa em cima de ruido; sozinhas nao dizem nada sobre a aventura.
+_GHOSTS = re.compile(
+    r"(?:obrigad[oa]|tchau(?: tchau)*|obrigad[oa] por assistir(?:em)?|ate a proxima|"
+    r"inscreva se no canal|legendas? (?:pela|por) .*|.*amara org.*)"
+)
+
+
+def is_ghost(text: str) -> bool:
+    return bool(_GHOSTS.fullmatch(" ".join(re.findall(r"\w+", plain(text)))))
+
+
 def looks_like_game(text: str) -> bool:
     return bool(_GAME_WORDS.search(plain(text)))
 

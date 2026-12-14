@@ -10,6 +10,7 @@ from sqlmodel import Session, col, delete, select
 
 from .db import (
     CharacterState,
+    Chronicle,
     Counter,
     GameSession,
     Interaction,
@@ -107,7 +108,7 @@ class CampaignStore:
     def delete_session(self, session_id: int) -> None:
         """Apaga transcricao, memorias, respostas e a propria sessao."""
         with self._db() as db:
-            for model in (Utterance, Memory, Interaction):
+            for model in (Utterance, Memory, Interaction, Chronicle):
                 db.exec(delete(model).where(col(model.session_id) == session_id))
             db.exec(delete(GameSession).where(col(GameSession.id) == session_id))
             db.commit()
@@ -169,6 +170,44 @@ class CampaignStore:
             row.data = data
             db.add(row)
             db.commit()
+
+    # --- historico por personagem ------------------------------------------
+    def list_chronicle(self, character: str) -> list[Chronicle]:
+        with self._db() as db:
+            query = select(Chronicle).where(Chronicle.character == character)
+            return list(db.exec(query.order_by(col(Chronicle.session_id), col(Chronicle.id))))
+
+    def save_chronicle(
+        self, character: str, session_id: int, entries: list[tuple[str, str, str]]
+    ) -> None:
+        """(personagem, tipo, texto) da sessao. Atualiza os seus; o que foi corrigido fica."""
+        with self._db() as db:
+            query = select(Chronicle).where(
+                Chronicle.character == character, Chronicle.session_id == session_id
+            )
+            current = {row.subject.casefold(): row for row in db.exec(query)}
+            for subject, kind, content in entries:
+                row = current.get(subject.casefold())
+                if row is None:
+                    row = Chronicle(
+                        character=character, session_id=session_id, subject=subject,
+                        kind=kind, content=content,
+                    )  # fmt: skip
+                elif row.edited:
+                    continue
+                row.content, row.kind = content, kind
+                current[subject.casefold()] = row
+                db.add(row)
+            db.commit()
+
+    def update_chronicle(self, row_id: int, content: str) -> Chronicle:
+        return self._update(Chronicle, row_id, {"content": content, "edited": True})
+
+    def delete_chronicle(self, row_id: int) -> None:
+        with self._db() as db:
+            if row := db.get(Chronicle, row_id):
+                db.delete(row)
+                db.commit()
 
     def get_story(self, character: str) -> str:
         with self._db() as db:
@@ -300,6 +339,18 @@ class CampaignStore:
         with self._db() as db:
             row = db.get(Counter, name) or Counter(name=name)
             row.value += amount
+            db.add(row)
+            db.commit()
+
+    def get_counter(self, name: str) -> int:
+        with self._db() as db:
+            row = db.get(Counter, name)
+        return row.value if row else 0
+
+    def set_counter(self, name: str, value: int) -> None:
+        with self._db() as db:
+            row = db.get(Counter, name) or Counter(name=name)
+            row.value = value
             db.add(row)
             db.commit()
 

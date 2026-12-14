@@ -32,6 +32,18 @@ class Story(SQLModel, table=True):
     content: str = ""
 
 
+class Chronicle(SQLModel, table=True):
+    """O que cada personagem da mesa fez numa sessao (um registro por personagem e sessao)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    character: str = Field(index=True)  # o personagem do app, dono da campanha
+    session_id: int = Field(index=True)
+    subject: str
+    kind: str = "party"  # party | npc | creature
+    content: str
+    edited: bool = False  # corrigido na tela: a IA nao reescreve
+
+
 class Utterance(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     session_id: int = Field(index=True)

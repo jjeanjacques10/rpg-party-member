@@ -57,7 +57,7 @@ export function InScene({ run, enabled, inSession, sightings, party }: Props) {
   const removed = party.filter((m) => m.status === "removed");
 
   return (
-    <section className="in-scene" aria-labelledby="in-scene-title">
+    <section className="in-scene scene" aria-labelledby="in-scene-title">
       <h2 id="in-scene-title">Em cena</h2>
       <button
         className={enabled ? "active" : ""}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { State } from "../api";
-import { Seal } from "../ornaments";
+import { StateIcon } from "../ornaments";
 import { clock, describe, micOpen } from "../status";
 
 type Props = { state: State | null; connected: boolean; heard: string };
@@ -24,15 +24,17 @@ export function StatusBand({ state, connected, heard }: Props) {
   const open = connected && micOpen(state);
 
   return (
-    <div className={`band ${status.kind}`}>
-      {/* a chave faz o lacre "carimbar" de novo quando o estado muda */}
-      <Seal key={status.kind} kind={status.kind} />
+    // cheia = microfone aberto; listrada e tracejada = fechado
+    <div className={`band ${status.kind} ${open ? "open" : "closed"}`}>
+      <span className="orb" aria-hidden="true">
+        <StateIcon kind={status.kind} />
+      </span>
       <div className="band-text" role="status">
         <strong>{status.title}</strong>
         {status.detail && <span>{status.detail}</span>}
       </div>
       {status.timed && <span className="band-clock" aria-hidden="true">{clock(seconds)}</span>}
-      <span className={open ? "mic live" : "mic"}>{open ? "● microfone aberto" : "microfone fechado"}</span>
+      <span className="mic-tag">{open ? "Microfone aberto" : "Microfone fechado"}</span>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type GameSession, type Memory } from "../api";
 import type { Run } from "../App";
 import type { useLive } from "../useLive";
+import { Chronicle } from "./Chronicle";
 import { StorySoFar } from "./Story";
 
 const SCOPES = { session: "sessão", long: "longo prazo", personal: "pessoal" } as const;
@@ -80,6 +81,7 @@ export function Campaign({ session, run, live, dictate }: Props) {
         ) : (
           <p className="empty">Inicie uma sessão para editar.</p>
         )}
+        <Chronicle run={run} refresh={live.state?.status.campaign} />
         <h2>Sessões</h2>
         {sessions.map((s) => (
           <article key={s.id}>

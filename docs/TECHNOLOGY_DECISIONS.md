@@ -15,7 +15,6 @@ instalados e das páginas dos modelos em 2026-12-13.
 | @3d-dice/dice-box-threejs 0.0.12 (three.js, cannon-es) | dados em 3D | @3d-dice/dice-box, Dice So Nice | única que aceita o resultado de antemão; sem rede. **Sem atualizações desde 2022** e erra o d4 (por isso o d4 fica em 2D) | MIT |
 | `rules.py` próprio (SRD 5.1, CC BY 4.0) | regras da 5ª edição | bases de dados SRD (sem motor de regras) | não há motor maduro em Python para a ficha de um jogador | CC BY 4.0 (regras) |
 | d20 (avrae) | rolagem de dados | código próprio com `random` | expressões com vantagem e crítico | MIT |
-| Fontes Grenze e Alegreya (@fontsource) | visual de grimório, sem internet | fontes do sistema | embutidas no app | SIL OFL 1.1 |
 | sherpa-onnx | reconhecer vozes cadastradas | pyannote, SpeechBrain | ONNX, sem token nem PyTorch extra, roda em tempo real | Apache-2.0 |
 | faster-whisper + CTranslate2 | transcrição | whisper.cpp | instalou e funcionou; CUDA e CPU | MIT |
 | kokoro-onnx | voz padrão | Piper | leve, ONNX, três vozes pt-BR | MIT (ver restrição abaixo) |

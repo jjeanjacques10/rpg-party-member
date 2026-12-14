@@ -54,7 +54,8 @@ class RuntimeSettings(BaseModel):
     preview_interval_s: float = Field(default=1.0, ge=0, le=10)
     vad_threshold: float = Field(default=0.5, gt=0, lt=1)
     vad_min_silence_ms: int = Field(default=1200, ge=100, le=5000)
-    max_segment_s: float = Field(default=25.0, ge=5, le=30)
+    max_segment_s: float = Field(default=15.0, ge=5, le=30)
+    wake_chime: bool = True  # dois bipes quando ouve o proprio nome
     denoise: bool = False
     speaker_threshold: float = Field(default=0.5, gt=0, lt=1)  # similaridade minima de voz
 
@@ -66,6 +67,8 @@ class RuntimeSettings(BaseModel):
     import_model: str = ""
     fallback_api: bool = False  # se o plano falhar, usar a ANTHROPIC_API_KEY (pago)
     fallback_local: bool = True  # se o Claude falhar, responder com o Ollama
+    live_recap: bool = True  # resumo da sessao refeito durante o jogo, para ele nao se perder
+    recap_model: str = "claude-sonnet-5-5"  # ao pausar ou encerrar; vazio = o das falas
     filter_offgame: bool = False  # ocultar conversa fora do jogo
     filter_provider: str = "ollama"  # quem classifica; local por padrao
     filter_model: str = ""

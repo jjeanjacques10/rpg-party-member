@@ -24,6 +24,7 @@ class Character:
     seed_memories: list[dict[str, Any]]
     portrait: Path | None
     dnd5e: dict[str, Any]  # proficiencias e ataques; vazio = sem dados da 5a edicao
+    soul: str = ""  # quem ele e por dentro (soul.md): valores, voz e limites
 
     def sheet_text(self) -> str:
         return yaml.safe_dump(self.sheet, allow_unicode=True, sort_keys=False).strip()
@@ -74,4 +75,5 @@ def load_character(base: Path, slug: str) -> Character:
         seed_memories=seeds,
         portrait=portrait,
         dnd5e=data.get("dnd5e") or {},
+        soul=_read_text(folder / "soul.md"),
     )

@@ -222,6 +222,38 @@ Na aba **Campanha**, em **História até agora**:
 A história salva (até 6000 caracteres) vai junto em toda fala e vale para todas as sessões daquele
 personagem. Para a cena do momento, use **Narrar cena**.
 
+## Quando o mestre passa por cima das regras
+
+O que for autorizado na mesa vale na hora, para o personagem não travar: "pode atacar mais um", "tem
+uma ação extra", "tá liberado". "Tem duas ações no turno dela" vira regra da mesa, removível na tela.
+Se a frase não for entendida, use **Mestre liberou**. Perguntas, negações e falas para outro jogador
+não liberam nada, e a morte continua valendo.
+
+Quando o mestre pede um teste ("você tem um teste de constituição de nível 19"), aparece um botão
+para o personagem rolar.
+
+## Para ele não se perder
+
+Durante o jogo, o app mantém um resumo ao vivo da sessão (refeito a cada 30 falas, aparece em
+**Campanha → Resumo**) e guarda os fatos novos nas memórias. Ao encerrar, a sessão vira um parágrafo
+no fim da **História até agora**, sem reescrever o que você escreveu. Revise as memórias: a
+transcrição erra, e conversa de bastidor pode entrar. Usa o modelo das falas, nunca a chave paga como
+reserva (`live_recap: false` em `data/settings.json` desliga).
+
+## Pausa e SOUL
+
+Ao clicar em **Pausar escuta** (ou encerrar a sessão), o app junta as novidades na campanha em segundo
+plano: resumo, memórias, local, pendências e o parágrafo da sessão na história. Usa o
+`claude-sonnet-5-5` pelo mesmo provider das falas (`recap_model` em `data/settings.json`).
+
+Também guarda um **histórico por personagem** (grupo, personagens do mestre e criaturas): o que cada
+um fez em cada sessão. Fica na aba **Campanha**, pode ser corrigido ou apagado (o que você corrigir a
+IA não reescreve), e nas sessões seguintes o personagem do app recebe o último registro de cada um do
+grupo.
+
+Um arquivo `soul.md` na pasta do personagem diz quem ele é: valores, jeito de falar e limites. Vai em
+toda fala, aparece na aba Personagem como **Alma** e é mantido quando a ficha é reimportada.
+
 ## Transcrição ao vivo
 
 Enquanto alguém fala, um rascunho em cinza aparece e se atualiza (modelo `small`, rápido e menos

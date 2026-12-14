@@ -41,9 +41,9 @@ async function create(): Promise<DiceBox> {
     theme_material: "plastic",
     theme_customColorset: {
       name: "grimorio",
-      foreground: "#fcf2d8",
-      background: "#8f2536",
-      outline: "#2b1b12",
+      foreground: "#ffffff",
+      background: "#0a5a68",
+      outline: "#102a3a",
       texture: "none",
     },
     light_intensity: 0.9,

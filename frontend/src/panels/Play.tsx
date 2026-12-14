@@ -16,6 +16,8 @@ export type PlayView = {
     bonus: boolean;
     reaction: boolean;
     attacks_left: number;
+    granted: number;
+    house_actions: number;
   };
   max_hp: number;
   attacks_per_action: number;
@@ -40,7 +42,7 @@ export function Play({ run, view, character, inSession, children }: Props) {
   const resolve = (id: number, apply: boolean) =>
     run(async () => setMessage((await api<{ message: string }>(`/play/suggestions/${id}`, "POST", { apply })).message));
 
-  const attacks = state.attacks_left || (state.action ? view.attacks_per_action : 0);
+  const attacks = state.attacks_left + state.action * view.attacks_per_action + state.granted;
   const down = state.hp <= 0 && !state.dead;
 
   return (
@@ -56,12 +58,22 @@ export function Play({ run, view, character, inSession, children }: Props) {
         </div>
       ))}
 
-      <div className="hp-row">
-        <div className="hp">
-          <strong>{state.hp}</strong>
-          <span>/ {view.max_hp} PV{state.temp_hp > 0 && ` (+${state.temp_hp} temp.)`}</span>
-        </div>
-        <progress max={view.max_hp} value={state.hp} aria-label="Pontos de vida" />
+      <div className="play-group turn">
+        <button className="strong" disabled={state.dead} onClick={() => act("turn")}>Meu turno</button>
+        {state.in_combat && (
+          <>
+            <button title="O mestre autorizou algo fora das regras" onClick={() => act("allow")}>Mestre liberou</button>
+            <button className="quiet" onClick={() => act("end_combat")}>Fim do combate</button>
+          </>
+        )}
+      </div>
+
+      <div className="hp">
+        <strong>{state.hp}</strong>
+        <span>de {view.max_hp} PV{state.temp_hp > 0 && ` · mais ${state.temp_hp} temporários`}</span>
+      </div>
+      <progress max={view.max_hp} value={state.hp} aria-label="Pontos de vida" />
+      <div className="hp-ctl">
         <input type="number" min={0} max={999} value={amount} aria-label="Quantidade de vida" onChange={(e) => setAmount(e.target.value)} />
         <button disabled={!value || state.dead} onClick={() => act("damage", { value })}>Dano</button>
         <button disabled={!value || state.dead} onClick={() => act("heal", { value })}>Cura</button>
@@ -80,20 +92,24 @@ export function Play({ run, view, character, inSession, children }: Props) {
         </p>
       )}
 
-      <div className="play-group">
-        {state.in_combat ? (
-          <>
-            <span className={state.action ? "economy" : "economy spent"}>Ação {state.action}</span>
-            <span className={state.bonus ? "economy" : "economy spent"}>Bônus</span>
-            <button className={state.reaction ? "economy" : "economy spent"} onClick={() => act("reaction")}>Reação</button>
-            <span className={attacks ? "economy" : "economy spent"}>Ataques {attacks}</span>
-          </>
-        ) : (
-          <span className="muted">Fora de combate: sem limite de ações.</span>
-        )}
-        <button className="strong" disabled={state.dead} onClick={() => act("turn")}>Meu turno</button>
-        {state.in_combat && <button onClick={() => act("end_combat")}>Fim do combate</button>}
-      </div>
+      {state.in_combat ? (
+        <div className="economy-row" role="group" aria-label="O que ainda resta no turno">
+          <span className={state.action ? "economy" : "economy spent"}>Ação {state.action}</span>
+          <span className={state.bonus ? "economy" : "economy spent"}>Bônus</span>
+          <button className={state.reaction ? "economy" : "economy spent"} onClick={() => act("reaction")}>Reação</button>
+          <span className={attacks ? "economy" : "economy spent"}>Ataques {attacks}</span>
+        </div>
+      ) : (
+        <p className="muted">Fora de combate: sem limite de ações.</p>
+      )}
+
+      {state.house_actions > 1 && (
+        <div className="play-group">
+          <button className="condition" title="Regra da mesa dita pelo mestre" onClick={() => act("house", { value: 0 })}>
+            regra da mesa: {state.house_actions} ações por turno ×
+          </button>
+        </div>
+      )}
 
       {children}
 
