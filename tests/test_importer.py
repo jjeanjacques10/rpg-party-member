@@ -180,3 +180,11 @@ def test_import_review_save_and_use(env, store, provider):
         evil = {"origin": "https://site-malicioso.example"}
         url = "/api/character/import?filename=a.txt"
         assert client.post(url, content=b"x", headers=evil).status_code == 403
+
+
+def test_slugify_avoids_windows_reserved_names():
+    from party_member.importer import slugify
+
+    for reserved in ("Con", "PRN", "Aux", "nul", "COM1", "com9", "LPT1", "lpt9"):
+        result = slugify(reserved)
+        assert result == f"{reserved.lower()}-personagem"
