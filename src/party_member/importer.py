@@ -225,10 +225,19 @@ def build_request(content: SheetContent) -> str:
     return "\n\n".join(parts)
 
 
+_WINDOWS_RESERVED_NAMES = frozenset(
+    {"con", "prn", "aux", "nul"}
+    | {f"com{i}" for i in range(1, 10)}
+    | {f"lpt{i}" for i in range(1, 10)}
+)
+
+
 def slugify(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", plain(name)).strip("-")[:40].strip("-")
     if not slug:
         raise ValueError("Informe um nome para o personagem.")
+    if slug in _WINDOWS_RESERVED_NAMES:
+        slug = f"{slug}-personagem"
     return slug
 
 
